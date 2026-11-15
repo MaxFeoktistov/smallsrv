@@ -300,13 +300,13 @@ void Req::HTTPUserStat(BFILE *bfl)
   mnt1 = GetVarI(req_var, "d");
   mnt2 = GetVarI(req_var, "g");
   fvar_l = ENDIAN_DEPEND32('f');
-  for(i=0; i<6; i++)
+  for(i = 0; i < 6; i++)
   {
     fvar_s[1] = '0' + i;
     if(GetVar(req_var, fvar_s))
-      file_msk |= 1<<i;
+      file_msk |= 1 << i;
     else
-      file_msk &= ~(1<<i);
+      file_msk &= ~(1 << i);
   }
 
   file_msk &= sel_file_mask[typ];
@@ -340,19 +340,19 @@ void Req::HTTPUserStat(BFILE *bfl)
   OutListMonth(bfl, mnt2, 'g');
   if(s_flgs[2] & FL2_SEPARATELOG) {
     bfl->bprintf( "<br> Find in: "
-          "<input type=checkbox name=f0 %s> HTTP "
-          "<input type=checkbox name=f1 %s> Proxy "
-          "<input type=checkbox name=f2 %s> FTP "
-          "<input type=checkbox name=f3 %s> SMTP "
-          "<input type=checkbox name=f4 %s> POP3 "
-          "<input type=checkbox name=f5 %s> DNS "
-          , (file_msk & 1) ? "checked" : ""
-          , (file_msk & 2) ? "checked" : ""
-          , (file_msk & 4) ? "checked" : ""
-          , (file_msk & 8) ? "checked" : ""
-          , (file_msk & 0x10) ? "checked" : ""
-          , (file_msk & 0x20) ? "checked" : ""
-         );
+                  "<input type=checkbox name=f0 %s> HTTP "
+                  "<input type=checkbox name=f1 %s> Proxy "
+                  "<input type=checkbox name=f2 %s> FTP "
+                  "<input type=checkbox name=f3 %s> SMTP "
+                  "<input type=checkbox name=f4 %s> POP3 "
+                  "<input type=checkbox name=f5 %s> DNS "
+                  , (file_msk & 1) ? "checked" : ""
+                  , (file_msk & 2) ? "checked" : ""
+                  , (file_msk & 4) ? "checked" : ""
+                  , (file_msk & 8) ? "checked" : ""
+                  , (file_msk & 0x10) ? "checked" : ""
+                  , (file_msk & 0x20) ? "checked" : ""
+                );
 
   }
   bfl->bprintf( "<br><br><input type=submit value=Show> <input type=reset></form><hr>");
@@ -390,54 +390,54 @@ void Req::HTTPUserStat(BFILE *bfl)
       memset(pars + 2, 0, 40 * 8);
 
 #ifdef SEPLOG
-      for(int ii=0; ii<6; ii++) if(file_msk & (1<<ii)) {
-        sepLog[(ii == 5) ? 7 : ii]->MkFileName(bfr, mnt1 * 100 + day1);
+      for(int ii = 0; ii < 6; ii++) if(file_msk & (1 << ii)) {
+          sepLog[(ii == 5) ? 7 : ii]->MkFileName(bfr, mnt1 * 100 + day1);
 #else
-        l = sprintf(bfr, "%s", flog);
-        if( !(t = strrchr(bfr, '.')) )t = bfr + l;
-        sprintf(t, "%2.2u%2.2u", mnt1, day1);
+      l = sprintf(bfr, "%s", flog);
+      if( !(t = strrchr(bfr, '.')) )t = bfr + l;
+      sprintf(t, "%2.2u%2.2u", mnt1, day1);
 #endif
-        if((h = _lopen(bfr, 0)) > 0)
-        { l = FileSize(h);
+          if((h = _lopen(bfr, 0)) > 0)
+          { l = FileSize(h);
 
-          DBGLA("%s %u %X", bfr, l, ip);
+            DBGLA("%s %u %X", bfr, l, ip);
 
-          if((t = new char[l + 20]))
-          {
-            date_found++;
-            l = _hread(h, t, l);
-            t[l] = 0;
-            tsl = ParseFile(t);
-            for(; tsl; tsl = tsl->Next())
+            if((t = new char[l + 20]))
             {
-              DBGLA("%X:%u", tsl->ip, tsl->port);
-
-              for(i = 0; fpFnc[i]; ++i)
+              date_found++;
+              l = _hread(h, t, l);
+              t[l] = 0;
+              tsl = ParseFile(t);
+              for(; tsl; tsl = tsl->Next())
               {
+                DBGLA("%X:%u |%.80s", tsl->ip, tsl->port, tsl->data0);
 
-                if((k = (fpFnc[i])(tsl, bfr)))
+                for(i = 0; fpFnc[i]; ++i)
                 {
-                  if( (!funcType[i]) )k = 1;
-                };
 
-                if( ( (!typ) ? (ip == tsl->ip) : (typ == 3) ?
-                  #ifdef A_64
-                  NULL !=
-                  #else
-                  (int)
-                  #endif
-                  stristr(bfr, nm) : (!stricmp(nm, bfr)) ) )
-                { pars[i + 2] += k; pars[i + 42] += k;
+                  if((k = (fpFnc[i])(tsl, bfr)))
+                  {
+                    if( (!funcType[i]) )k = 1;
+                  };
+
+                  if( ( (!typ) ? (ip == tsl->ip) : (typ == 3) ?
+#ifdef A_64
+                        NULL !=
+#else
+                        (int)
+#endif
+                        stristr(bfr, nm) : (!stricmp(nm, bfr)) ) )
+                  { pars[i + 2] += k; pars[i + 42] += k;
+                  }
                 }
               }
-            }
 
-            delete t;
+              delete t;
+            }
+            _lclose(h);
           }
-          _lclose(h);
-        }
 #ifdef SEPLOG
-      }
+        }
 #endif
       if(date_found)
       {

@@ -27,7 +27,7 @@
 #include "g4strc.h"
 #endif
 
-#define DEBUG_VERSION 1
+// #define DEBUG_VERSION 1
 
 #ifndef SRV_H
 #include "srv.h"
@@ -78,13 +78,13 @@ struct StatLog
   void Parse();
   int Addr(char *bfr);
   int NetAddr(char *bfr);
-  char *data(){ return (~ip)? data0 : data1; }
+  char *data() { return (~ip) ? data0 : data1; }
   char *find(char *what);
 } PACKED;
 
 char * StatLog::find(char *what)
 {
-  return strstr(data() , what);
+  return strstr(data(), what);
 }
 
 void StatLog::Parse()
@@ -115,7 +115,7 @@ void StatLog::Parse()
   port = i6;
   stt = 0;
   hsh = 0;
-  if(~lip)
+  if(! ~lip)
     memcpy(ip6, ipv6, 16);
 };
 

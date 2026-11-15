@@ -53,10 +53,14 @@ char *tipes[] = {"text/html",  // HTM  0
                  "image/png",                // PNG 8
                  "application/json",         // JSO 9
                  "application/octet-stream", // 10
-                 "*/*", 0};
+                 "*/*", 0
+                };
 const ulong *ext_types = (ulong *)(void *)".HTM.GIF.JPG.JPE.TXT.CSS.JS\x00.ASI.PNG.JSO\x00\x00\x00\x00\x00\x00";
 //                                         0   1   2   3   4   5   6  7      8
 #define CNT_TYPES  10
+#define TYPE_ASI   7
+#define TYPE_EXEC_ENABLE   4
+
 
 char bbch[] = "/\\! \"#$%&\'()*+,-:;<=>?";
 
@@ -698,14 +702,14 @@ lcnt_trn2:
 
 #endif
 
-      ii = 9;
+      ii = CNT_TYPES;
 
       if(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
       {
         for(p = in_buf; *p; p++)if(*p == '\\')*p = '/';
         WORD_PTR(*p) = '/';
         send(s, p + 2, sprintf(p + 2, "HTTP/1.0 301 \r\nLocation: %s\r\n\r\n", in_buf + dirlen), 0);
-        ii = 9;
+        //ii = CNT_TYPES;
         goto ex2a;
       }
       else if( (t = strrchr(in_buf, '.')) && ! strpbrk(t, "/\\()[]-+,") )
@@ -716,7 +720,7 @@ lcnt_trn2:
         if(t[2] >= 'a')h &= ~0x200000;
         if(t[3] >= 'a')h &= ~0x20000000;
         if(xgz && (stristr(NoGZSuf, t))) {xgz = 0; fl &= ~F_GZ; }
-        for(ii = 0; ext_types[ii]; ii++)if(h == ext_types[ii]) //goto lbExtFound;
+        for(ii = 0; ext_types[ii]; ii++)if(h == ext_types[ii])
             break;
         if(
 #if defined(SYSUNIX) && !defined(CD_VER)
@@ -759,7 +763,7 @@ lcnt_trn2:
 #if defined(SYSUNIX) && !defined(CD_VER)
         (fd.st.st_mode & 1) //!User X
 #else
-        tpp && (ii >= 4 ||
+        tpp && (ii >= TYPE_EXEC_ENABLE ||
                 (fd.dwFileAttributes & FILE_ATTRIBUTE_SYSTEM) || !(s_flg & FL_NORUNHTM))
 #endif
       )
@@ -985,7 +989,7 @@ lbe1:;
                  wkday[tm.wDayOfWeek], tm.wDay, month[tm.wMonth - 1], tm.wYear, tm.wHour, tm.wMinute, tm.wSecond, tpp, header /* tipes[ii] */ );
     if(!*header) i -= 2;
 
-    if(ii != 8) {
+    if(ii != TYPE_ASI) {
       OutLL(fd.nFileSizeLow, fd.nFileSizeHigh, out_buf + 1024);
       if(llmnv[0])
       {
