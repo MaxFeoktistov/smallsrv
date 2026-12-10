@@ -606,6 +606,7 @@ void Req::GZEnd()
   {
     DBGL("")
     ((GZObj *)gz)->End();
+    Snd = (tfSnd) ((GZObj *)gz)->tf;
     free(gz);
     gz = 0;
   }

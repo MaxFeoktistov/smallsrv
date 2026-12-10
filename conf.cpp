@@ -1311,6 +1311,12 @@ int onChangeM2b64(CfgParam *th)
   return 1;
 }
 
+int onIPv6Update(CfgParam *th)
+{
+  IPv6Addr((ushort *) th->vv, *(char **)th->v);
+  return 1;
+}
+
 EXTERN_C_END
 
 

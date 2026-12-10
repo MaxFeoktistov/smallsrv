@@ -32,7 +32,12 @@
 #define in6_addr in6_addr_w
 #define IPv6Addr IPv6Addr_w
 #define _TIME_H_
+#define _WS2IPDEF_
+//#include <winsock2.h>
+//#include <ws2tcpip.h>
+
 #include <iphlpapi.h>
+//#include <netioapi.h>
 #undef in6_addr
 #undef IPv6Addr
 #endif
@@ -138,11 +143,15 @@ int  tuntap_number[3];
 char* tuntap_ipv4[3] = {"192.168.111.1", "192.168.112.1"};
 char* tuntap_ipv4nmask[3] = {"255.255.255.0", "255.255.255.0"};
 u32   tuntap_ipv4a[3];
-char* tuntap_ipv6[3];
+char* tuntap_ipv6[3] = {"fd00:10:10::1/64", "fd00:10:20::1/64"};
 uint tuntap_ipv6plen[3];
+addr_v6_t tuntap_ipv6a[3];
+addr_v6_t ipv6gw;
 uint vpn_rescan_us = 500000;
 char* vpn_first_remote_ipc[2] = {"192.168.111.20", "192.168.112.20"};
+char* vpn_first_remote_ip6c[2] = {"fd00:10:10::20", "fd00:10:20::20"};
 uint vpn_first_remote_ip[2];
+addr_v6_t vpn_first_remote_ip6[2];
 uint vpn_total_remote_ip[2] = {128, 128} ;
 uint vpn_next_remote_ip[2];
 //unsigned long long vpn_amask_remote_ip[2];
@@ -193,6 +202,7 @@ VPNUserLimit *vpn_limits;
 
 
 void OnPktFromIf(uchar *pkt, int i);
+//int tun_up(uint index, uint ip, uint mask, uint gw, char *dns, addr_v6_t *ip6, addr_v6_t *gw6);
 int tun_up(uint index, uint ip, uint mask, uint gw, char *dns);
 
 int  RunScript(char *cmd)
@@ -255,24 +265,57 @@ int  RunScript(char *cmd)
 #endif
 }
 
+char *AddLastPartOfCmd(int index, char *client_ip)
+{
+    char *p = client_ip + 1;
+    addr_v6_t *ip6 = tuntap_ipv6a + index;
+
+    client_ip[0] = 0;
+    if(INDEX_CLIENT == index && vpn_cln_connected)
+    {
+      client_ip[0] = ' ';
+      p += IP2S(p, &vpn_cln_connected->sa_c);
+    }
+
+    if(ip6->ui[0])
+    {
+      client_ip[0] = ' ';
+      *p++ = ' ';
+      p += IPv6S(p, ip6->a);
+      p += sprintf(p, "/%u",tuntap_ipv6plen[index]);
+
+      if(INDEX_CLIENT == index && ipv6gw.ui[0])
+      {
+        *p++ = ' ';
+        IPv6S(p, ipv6gw.a);
+      }
+    }
+
+    return p;
+}
+
 int RunDownScript(int index, int ip)
 {
-  char cmd[300];
-  char  client_ip[48];
+  char cmd[512];
+  /*
   client_ip[0] = 0;
+  char *p = client_ip + 1;
+
   if(INDEX_CLIENT == index && vpn_cln_connected)
   {
     IP2S(client_ip + 1, &vpn_cln_connected->sa_c);
     client_ip[0] = ' ';
   }
+  */
+
 
   if(vpn_scripts_down[index] && vpn_scripts_down[index][0])
   {
+    char *p = cmd;
 #ifdef VPN_LINUX
-    sprintf(cmd, "%s %s%u %u.%u.%u.%u%s", vpn_scripts_down[index],
+    p += sprintf(cmd, "%s %s%u %u.%u.%u.%u", vpn_scripts_down[index],
             TUNTAPNames[index], tuntap_number[index],
-            ip >> 24, (ip >> 16) & 0xFF, (ip >> 8) & 0xFF, ip & 0xFF,
-            client_ip
+            ip >> 24, (ip >> 16) & 0xFF, (ip >> 8) & 0xFF, ip & 0xFF
            );
 #elif defined(VPN_WIN)
     char  *qt = "";
@@ -282,16 +325,17 @@ int RunDownScript(int index, int ip)
     //utf2unicode((uchar *)"/S /%c %s%s%s \"%S\" %u.%u.%u.%u", wfmt);
     wsprintfW((LPWSTR)cmd, L"/S /%c %s%s%s \"%S\" %u.%u.%u.%u",
 #else
-    sprintf(cmd, "/S /%c %s%s%s \"%s\" %u.%u.%u.%u",
+    p += sprintf(cmd, "/S /%c %s%s%s %u %u.%u.%u.%u \"%s\"",
 #endif
               ((s_flgs[3]&FL3_VPN_SCRKEEP) ? 'K' : 'C'),
               qt, vpn_scripts_down[index], qt,
-              vpnIfNames[index],
-              ip >> 24, (ip >> 16) & 0xFF, (ip >> 8) & 0xFF, ip & 0xFF);
+              vpnWinIdx[index],
+              ip >> 24, (ip >> 16) & 0xFF, (ip >> 8) & 0xFF, ip & 0xFF, vpnIfNames[index] );
 
-#else
+#else // Not VPN_LINUX, not VPN_WIN
 #error "TODO: "
 #endif
+    AddLastPartOfCmd(index, p);
     DBGLS(cmd);
 
     return RunScript(cmd);
@@ -300,15 +344,19 @@ int RunDownScript(int index, int ip)
 };
 
 #ifdef VPN_LINUX
-int tun_up(uint index, uint ip, uint mask, uint gw, char *dns )
+//int tun_up(uint index, uint ip, uint mask, uint gw, char *dns, addr_v6_t *ip6, addr_v6_t *gw6)
+int tun_up(uint index, uint ip, uint mask, uint gw, char *dns)
 {
   int aflag = 0;
   int r;
   struct ifreq ifr;
+#ifndef AT_ARM
+  addr_v6_t *ip6 = tuntap_ipv6a + index;
+#endif
+
   memset(&ifr, 0, sizeof(ifr));
 
   sprintf(ifr.ifr_name, "%s%u", TUNTAPNames[index], tuntap_number[index]);
-
 
   if(ip)
   {
@@ -342,7 +390,30 @@ int tun_up(uint index, uint ip, uint mask, uint gw, char *dns )
     }
     else  aflag |= IFF_BROADCAST;
   }
+#ifndef AT_ARM
+  if(ip6->ui[0])
+  {
+    int fd = socket(AF_INET6, SOCK_DGRAM, 0);
+    if(fd >= 0)
+    {
+      struct in6_ifreq ifr6;
+      memset(&ifr6, 0, sizeof(ifr6));
 
+      ifr6.ifr6_ifindex = if_nametoindex(ifr.ifr_name); //tuntap_number[index];
+      if((int)ifr6.ifr6_ifindex > 0)
+      {
+        memcpy(&ifr6.ifr6_addr, ip6, sizeof(ifr6.ifr6_addr));
+        ifr6.ifr6_prefixlen = tuntap_ipv6plen[index];
+
+        r = ioctl(fd, SIOCSIFADDR, &ifr6);
+        if(r < 0)
+          debug("VPN: can't set IPv6 for interface %s: %d %s\r\n", ifr.ifr_name, errno, strerror(errno) );
+
+      }
+      close(fd);
+    }
+  }
+#endif
   if(vpn_mtu[index] > MIN_MTU)
   {
     ifr.ifr_mtu = vpn_mtu[index];
@@ -369,25 +440,46 @@ int tun_up(uint index, uint ip, uint mask, uint gw, char *dns )
 
   if(vpn_scripts_up[index] && vpn_scripts_up[index][0] )
   {
-    char  cmd[512];
-    char  client_ip[48];
-    client_ip[0] = 0;
+    char  cmd[600];
+    char *p = cmd;
 
+    /*
+    char  client_ip[128];
+    char *p = client_ip + 1;
+
+    client_ip[0] = 0;
     if(INDEX_CLIENT == index && vpn_cln_connected)
     {
-
-      IP2S(client_ip + 1, &vpn_cln_connected->sa_c);
+      p += IP2S(p, &vpn_cln_connected->sa_c);
       client_ip[0] = ' ';
       DBGLA("Client %s %s", client_ip + 1, client_ip)
     }
 
-    sprintf(cmd, "%s %s%u %u.%u.%u.%u %u.%u.%u.%u %u.%u.%u.%u '%s'%s", vpn_scripts_up[index],
-            TUNTAPNames[index], tuntap_number[index],
-            ip & 0xFF, (ip >> 8) & 0xFF, (ip >> 16) & 0xFF,  ip >> 24,
-            mask & 0xFF,  (mask >> 8) & 0xFF,  (mask >> 16) & 0xFF,   mask >> 24,
-            gw & 0xFF,  (gw >> 8) & 0xFF,  (gw >> 16) & 0xFF,   gw >> 24,
-            ((dns) ? dns : NullString), client_ip
-           );
+    if(ip6->ui[0])
+    {
+      client_ip[0] = ' ';
+      *p++ = ' ';
+      p += IPv6S(p, ip6->a);
+      p += sprintf(p, "/%u",tuntap_ipv6plen[index]);
+
+      if(INDEX_CLIENT == index && ipv6gw.ui[0])
+      {
+        *p++ = ' ';
+        IPv6S(p, ipv6gw.a);
+      }
+    }
+    */
+
+    p += sprintf(cmd, "%s %s%u %u.%u.%u.%u %u.%u.%u.%u %u.%u.%u.%u", vpn_scripts_up[index],
+                 TUNTAPNames[index], tuntap_number[index],
+                 ip & 0xFF, (ip >> 8) & 0xFF, (ip >> 16) & 0xFF,  ip >> 24,
+                 mask & 0xFF,  (mask >> 8) & 0xFF,  (mask >> 16) & 0xFF,   mask >> 24,
+                 gw & 0xFF,  (gw >> 8) & 0xFF,  (gw >> 16) & 0xFF,   gw >> 24
+
+    );
+    if(index == INDEX_CLIENT)
+      p += sprintf(p, " '%s'", ((dns) ? dns : NullString));
+    AddLastPartOfCmd(index, p);
 
     DBGLS(cmd);
 
@@ -458,7 +550,7 @@ int tun_alloc(int index)
       m = ConvertIP(t = tuntap_ipv4nmask[index]);
       tuntap_ipv4a[index] = ip;
     }
-    tun_up(index, ip, m, ip, 0 );
+    tun_up(index, ip, m, ip, 0);
   }
   return fd;
 }
@@ -478,8 +570,6 @@ int get_guid(int index, char *ret_bfr)
   HKEY network_connections_key;
 
   HKEY connection_key;
-
-
 
   char enum_name[300];
 
@@ -707,7 +797,7 @@ HANDLE tun_alloc(int index)
       m = ConvertIP(t = tuntap_ipv4nmask[index]);
       tuntap_ipv4a[index] = ip;
     }
-    if(index < 2) tun_up(index, ip, m, ip, 0 );
+    if(index < 2) tun_up(index, ip, m, ip, 0);
   }
   return h;
 };
@@ -849,11 +939,68 @@ void SetIPWithUndocumented(int ifs, u32 ip, u32 mask)
 
 }
 
+
+//typedef VOID  (*PFN_InitializeUnicastIpAddressEntry)(MIB_UNICASTIPADDRESS_ROW*);
+typedef DWORD (WINAPI *PFN_CreateUnicastIpAddressEntry)(const MIB_UNICASTIPADDRESS_ROW*);
+//typedef VOID  (*PFN_InitializeIpForwardEntry)(MIB_IPFORWARD_ROW2*);
+typedef DWORD (WINAPI  *PFN_CreateIpForwardEntry2)(const MIB_IPFORWARD_ROW2*);
+typedef DWORD (WINAPI  *PFN_GetBestRoute2)(
+    NET_LUID *InterfaceLuid,
+    NET_IFINDEX InterfaceIndex,
+    const SOCKADDR_INET *SourceAddress,
+    const SOCKADDR_INET *DestinationAddress,
+    ULONG AddressSortOptions,
+    MIB_IPFORWARD_ROW2 *BestRoute,
+    SOCKADDR_INET *BestSourceAddress
+);
+typedef DWORD (WINAPI *PFN_DeleteIpForwardEntry2)(const MIB_IPFORWARD_ROW2 *Row);
+typedef DWORD (WINAPI *PFN_DeleteUnicastIpAddressEntry)(const MIB_UNICASTIPADDRESS_ROW *Row);
+
+PFN_CreateUnicastIpAddressEntry     pCreateAddr;
+PFN_CreateIpForwardEntry2           pCreateRoute;
+PFN_DeleteIpForwardEntry2           pDelRoute;
+PFN_DeleteUnicastIpAddressEntry     pDelAddr;
+PFN_GetBestRoute2                   pGetBest2;
+
+u8 VPNifState[4];
+
+enum {
+  VPNIFST_IP  = 1,
+  VPNIFST_GW  = 2,
+  VPNIFST_BP  = 4,
+  VPNIFST_IP6 = 8,
+  VPNIFST_GW6 = 0x10,
+  VPNIFST_BP6 = 0x20,
+};
+
+struct VpnIpv6State {
+
+    MIB_IPFORWARD_ROW2 bypassRoute; // Точечный маршрут /128 до VPN-сервера через физический шлюз
+    MIB_IPFORWARD_ROW2 defaultRoute; // Маршрут ::/0 в VPN-интерфейс
+//    MIB_UNICASTIPADDRESS_ROW clientAddr; // Назначенный IPv6-адрес на VPN-интерфейсе
+};
+
+void SetupUNICASTIPADDRESS(int ifs, MIB_UNICASTIPADDRESS_ROW &addrRow)
+{
+  memset(&addrRow, 0, sizeof(addrRow));
+
+  addrRow.InterfaceIndex = vpnWinIdx[ifs];
+  addrRow.Address.si_family = AF_INET6;
+  memcpy(&addrRow.Address.Ipv6.sin6_addr, tuntap_ipv6a + ifs, sizeof(addrRow.Address.Ipv6.sin6_addr));
+  addrRow.OnLinkPrefixLength = tuntap_ipv6plen[ifs];
+  addrRow.ValidLifetime = 0xFFFFFFFF;
+  addrRow.PreferredLifetime = 0xFFFFFFFF;
+  addrRow.DadState = 4;
+}
+
+
 int AddIP2If(int ifs, uint ip, uint mask)
 {
   ULONG IfIndex;
   ULONG NTEInstance;
   int lst;
+  addr_v6_t *ip6 = tuntap_ipv6a + ifs;
+
 
   DBGLA("%d %X %X %s", ifs, DWORD_PTR(vpnIfNamesW[ifs][0]), DWORD_PTR(vpnIfNamesW[ifs][8]), vpnIfNamesW[ifs])
   //DBGLA("%d %lX",ifs, (long) vpnIfNamesW[ifs])
@@ -863,7 +1010,6 @@ int AddIP2If(int ifs, uint ip, uint mask)
     IfIndex = GetAdapterIdxFromList(ifs);
     vpnWinIdx[ifs] = IfIndex;
   }
-
 
   if((int)IfIndex < 0)
   {
@@ -882,8 +1028,41 @@ int AddIP2If(int ifs, uint ip, uint mask)
     debug("Warning: Can't set IP for TAP-Windows addapter %d %s", lst, strerror(lst));
     SetIPWithUndocumented(ifs, ip, mask);
 
-    return -1;
+    //return -1;
   }
+  else
+    VPNifState[ifs] |= VPNIFST_IP;
+
+#ifdef USE_IPV6
+  if(ip6->ui[0])
+  {
+    MIB_UNICASTIPADDRESS_ROW addrRow;
+    DWORD res;
+
+    if (!hIphlpapi) {
+      hIphlpapi = LoadLibraryA("iphlpapi.dll");
+      if (!hIphlpapi) return -2;
+    }
+
+    if(! pCreateAddr )  pCreateAddr = (PFN_CreateUnicastIpAddressEntry)GetProcAddress(hIphlpapi, "CreateUnicastIpAddressEntry");
+    if(! pCreateRoute)  pCreateRoute = (PFN_CreateIpForwardEntry2)GetProcAddress(hIphlpapi, "CreateIpForwardEntry2");
+    if(! pDelRoute) pDelRoute = (PFN_DeleteIpForwardEntry2)GetProcAddress(hIphlpapi, "DeleteIpForwardEntry2");
+    if(! pDelAddr ) pDelAddr  = (PFN_DeleteUnicastIpAddressEntry)GetProcAddress(hIphlpapi, "DeleteUnicastIpAddressEntry");
+    if(! pGetBest2) pGetBest2    = (PFN_GetBestRoute2)GetProcAddress(hIphlpapi, "GetBestRoute2");
+
+    if (!pCreateAddr) {
+      return -2;
+    }
+
+    SetupUNICASTIPADDRESS(ifs, addrRow);
+
+    res = pCreateAddr(&addrRow);
+    if(res != NO_ERROR && res != ERROR_OBJECT_ALREADY_EXISTS) {
+      return -2;
+    }
+    VPNifState[ifs] |= VPNIFST_IP6;
+  }
+#endif // USE_IPV6
 
   return 0;
 }
@@ -891,19 +1070,36 @@ int AddIP2If(int ifs, uint ip, uint mask)
 int DelIPAddres(int ifs)
 {
   int lst;
+  int ret = 0;
 
-  if(ipentry[ifs])
+  if(VPNifState[ifs] & VPNIFST_IP)
   {
-    if((lst = DeleteIPAddress((ULONG)(ipentry[ifs]))) != NO_ERROR)
+    if(ipentry[ifs])
     {
-      //lst = GetLastError();
-      debug("*****ERROR: Can't delete IP from TAP-Windows addapter %d %s", lst, strerror(lst));
-      return -1;
+      if((lst = DeleteIPAddress((ULONG)(ipentry[ifs]))) != NO_ERROR)
+      {
+        //lst = GetLastError();
+        debug("*****ERROR: Can't delete IP from TAP-Windows addapter %d %s", lst, strerror(lst));
+        ret = 1;
+      }
+      else ipentry[ifs] = 0;
     }
-
+    VPNifState[ifs] &= ~VPNIFST_IP;
   }
 
-  return 0;
+#ifdef USE_IPV6
+  if((VPNifState[ifs] & VPNIFST_IP6) && pDelAddr)
+  {
+    MIB_UNICASTIPADDRESS_ROW addrRow;
+
+    SetupUNICASTIPADDRESS(ifs, addrRow);
+
+    if(pDelAddr(&addrRow) != NO_ERROR)
+      ret |= 2;
+    VPNifState[ifs] &= ~VPNIFST_IP6;
+  }
+#endif
+  return -ret;
 }
 
 uint UpdateDefaultGW(uint gw, uint vpn_server_ip, int isRemove)
@@ -1086,8 +1282,109 @@ lb_free:
   return ret;
 }
 
+#ifdef USE_IPV6
 
+MIB_IPFORWARD_ROW2 oldIPv6Route;
+MIB_IPFORWARD_ROW2 usIPv6Route;
 
+void SetupIPFORWARD_ROW2(MIB_IPFORWARD_ROW2 *row, addr_v6_t *gw6, addr_v6_t *nh)
+{
+    //memset(row, 0, sizeof(*row));
+    row->ValidLifetime = 0xFFFFFFFF;
+    row->PreferredLifetime = 0xFFFFFFFF;
+    row->Metric = 1;
+    row->Protocol = 3; // MIB_IPPROTO_NETMGMT
+    row->SitePrefixLength = 255;
+    row->AutoconfigureAddress = TRUE;
+    row->Immortal = TRUE;
+    row->DestinationPrefix.Prefix.si_family = AF_INET6;
+    if (gw6)
+      memcpy(& row->DestinationPrefix.Prefix.Ipv6.sin6_addr, gw6, sizeof(row->DestinationPrefix.Prefix.Ipv6.sin6_addr));
+    if(nh) {
+      row->NextHop.si_family = AF_INET6;
+      memcpy(&row->NextHop.Ipv6.sin6_addr, nh, sizeof(row->NextHop.Ipv6.sin6_addr));
+    }
+}
+
+uint UpdateDefaultGW6(addr_v6_t *vpn_server_ip)
+{
+  DWORD res;
+
+  if(!pCreateRoute)
+    return -1;
+
+  if(ipv6gw.ui[0])
+  {
+    MIB_IPFORWARD_ROW2 routeRow;
+
+    if (vpn_server_ip && pGetBest2)
+    {
+      SOCKADDR_INET dstAddr, bestSrc;
+
+      memset(&dstAddr, 0, sizeof(dstAddr));
+      dstAddr.si_family = AF_INET6;
+      memcpy(&dstAddr.Ipv6.sin6_addr, vpn_server_ip, sizeof(dstAddr.Ipv6.sin6_addr));  ;
+
+      if (pGetBest2(NULL, 0, NULL, &dstAddr, 0, &oldIPv6Route, &bestSrc) == NO_ERROR) {
+
+        memcpy(&usIPv6Route, &oldIPv6Route, sizeof(usIPv6Route) );
+        SetupIPFORWARD_ROW2(&usIPv6Route, vpn_server_ip, 0);
+
+        usIPv6Route.DestinationPrefix.PrefixLength = 128; // Точечный маршрут /128
+
+        res = pCreateRoute(&usIPv6Route);
+        if (res == NO_ERROR || res == ERROR_OBJECT_ALREADY_EXISTS) {
+          VPNifState[2] |= VPNIFST_BP6;
+        }
+        else {
+          debug("*****ERROR: Can't add route record for VPN IPv6 GW %d %s", res, strerror(res));
+          return -2;
+        }
+      }
+    }
+
+    memset(&routeRow, 0, sizeof(routeRow));
+    SetupIPFORWARD_ROW2(&usIPv6Route, 0, &ipv6gw);
+    routeRow.InterfaceIndex = vpnWinIdx[2];
+    res = pCreateRoute(&routeRow);
+    if (res != NO_ERROR && res != ERROR_OBJECT_ALREADY_EXISTS) {
+
+      debug("*****ERROR: Can't add route record for default IPv6 GW %d %s", res, strerror(res));
+      return -3;
+    }
+    VPNifState[2] |= VPNIFST_GW6;
+  }
+
+  return 0;
+}
+
+int RestoreGW6()
+{
+  MIB_IPFORWARD_ROW2 routeRow;
+
+  if(!pDelRoute)
+    return -1;
+
+  if (VPNifState[2] & VPNIFST_GW6)
+  {
+    memset(&routeRow, 0, sizeof(routeRow));
+    SetupIPFORWARD_ROW2(&usIPv6Route, 0, &ipv6gw);
+    routeRow.InterfaceIndex = vpnWinIdx[2];
+
+    pDelRoute(&routeRow);
+    VPNifState[2] &= ~VPNIFST_GW6;
+  }
+
+  if (VPNifState[2] & VPNIFST_BP6)
+  {
+    pDelRoute(&usIPv6Route);
+    VPNifState[2] &= ~VPNIFST_BP6;
+  }
+
+  return 0;
+}
+
+#endif // USE_IPV6
 #endif // VPN_UPDATE_NET
 
 int tun_up(uint index, uint ip, uint mask, uint gw, char *dns)
@@ -1179,8 +1476,14 @@ int tun_up(uint index, uint ip, uint mask, uint gw, char *dns)
     // Client
     if(s_flgs[3] & FL3_VPNCL_FIXIP)
       AddIP2If(index, ip, mask);
-    if(gw && s_flgs[3] & FL3_VPNCL_UPDRT)
-      UpdateDefaultGW(gw, GetIPv4(&vpn_cln_connected->sa_c), 0);
+    if(s_flgs[3] & FL3_VPNCL_UPDRT)
+    {
+      if(gw)
+        UpdateDefaultGW(gw, GetIPv4(&vpn_cln_connected->sa_c), 0);
+      if(ipv6gw.ui[0])
+        UpdateDefaultGW6(GetIPv6(&vpn_cln_connected->sa_c));
+    }
+
   }
   else
   {
@@ -1193,33 +1496,51 @@ int tun_up(uint index, uint ip, uint mask, uint gw, char *dns)
   if(vpn_scripts_up[index] && vpn_scripts_up[index][0] )
   {
     char  *qt = NullString;
-    char  cmd[512];
-    char  client_ip[32];
+    char  cmd[600];
+    char  *p = cmd;
+
+
+    /*
+    char  client_ip[128];
+    char *p = client_ip + 1;
+    addr_v6_t *ip6 = tuntap_ipv6a + index;
+
     client_ip[0] = 0;
     if(INDEX_CLIENT == index && vpn_cln_connected)
     {
       client_ip[0] = ' ';
-      IP2S(client_ip + 1, &vpn_cln_connected->sa_c);
+      p += IP2S(p, &vpn_cln_connected->sa_c);
     }
+
+    if(ip6->ui[0])
+    {
+      client_ip[0] = ' ';
+      *p++ = ' ';
+      p += IPv6S(p, ip6->a);
+      p += sprintf(p, "/%u",tuntap_ipv6plen[index]);
+
+      if(INDEX_CLIENT == index && ipv6gw.ui[0])
+      {
+        *p++ = ' ';
+        IPv6S(p, ipv6gw.a);
+      }
+    }
+    */
+
+
     if(vpn_scripts_up[index][0] != '"' && strchr(vpn_scripts_up[index], ' ') ) qt = "\"";
-#if 0 //def UNICODECMD
-    //ushort wfmt[96];
-    //utf2unicode((uchar *) "/S /%c %s%s%s \"%S\" %u.%u.%u.%u %u.%u.%u.%u %u.%u.%u.%u \"%s\"%s", wfmt);
 
-    wsprintfW((LPWSTR) cmd, //(LPCWSTR) wfmt,
-              L"/S /%c %s%s%s \"%S\" %u.%u.%u.%u %u.%u.%u.%u %u.%u.%u.%u \"%s\"%s"
-#else
-    sprintf(cmd, "/S /%c %s%s%s \"%s\" %u.%u.%u.%u %u.%u.%u.%u %u.%u.%u.%u \"%s\"%s",
-#endif
-
-              ((s_flgs[3]&FL3_VPN_SCRKEEP) ? 'K' : 'C'),
-              qt, vpn_scripts_up[index], qt,
-              vpnIfNames[index],
-              ip & 0xFF, (ip >> 8) & 0xFF, (ip >> 16) & 0xFF,  ip >> 24,
-              mask & 0xFF,  (mask >> 8) & 0xFF,  (mask >> 16) & 0xFF,   mask >> 24,
-              gw & 0xFF,  (gw >> 8) & 0xFF,  (gw >> 16) & 0xFF,   gw >> 24,
-              ((dns) ? dns : NullString), client_ip
-             );
+    p += sprintf(cmd, "/S /%c %s%s%s %u %u.%u.%u.%u %u.%u.%u.%u %u.%u.%u.%u \"%s\"",
+                 ((s_flgs[3]&FL3_VPN_SCRKEEP) ? 'K' : 'C'),
+                 qt, vpn_scripts_up[index], qt,
+                 vpnWinIdx[index],
+                 ip & 0xFF, (ip >> 8) & 0xFF, (ip >> 16) & 0xFF,  ip >> 24,
+                 mask & 0xFF,  (mask >> 8) & 0xFF,  (mask >> 16) & 0xFF,   mask >> 24,
+                 gw & 0xFF, (gw >> 8) & 0xFF, (gw >> 16) & 0xFF, gw >> 24, vpnIfNames[index]
+    );
+    if(index == INDEX_CLIENT)
+      p += sprintf(p, "  \"%s\"", ((dns) ? dns : NullString));
+    AddLastPartOfCmd(index, p);
 
     DBGLS(cmd);
 
@@ -1606,6 +1927,41 @@ found_free_ip:;
     if(vpn_dns[isTap] && strchr(vpn_dns[isTap], '.') ) {
       l += sprintf(t + l, "dns: %s\r\n", vpn_dns[isTap]);
     }
+
+#ifdef USE_IPV6
+    if(vpn_first_remote_ip6[isTap].ui[0])
+    {
+      addr_v6_t  *first6 = vpn_first_remote_ip6 + isTap;
+      addr_v6_t  *gw6 = tuntap_ipv6a + isTap;
+      addr_v6_t  *ip6 = cl->ipv6 + 1;
+
+      int d = htonl(ip) - htonl(vpn_first_remote_ip[isTap]);
+
+
+      ip6->ull[0] = first6->ull[0];
+      ip6->ui[2] = first6->ui[2];
+      ip6->ui[3] = htonl( htonl(first6->ui[3]) + d);
+      l += sprintf(t + l, "ipv6: %X %X %X %X %X\r\n",
+                   ip6->ui[0],
+                   ip6->ui[1],
+                   ip6->ui[2],
+                   ip6->ui[3],
+                   tuntap_ipv6plen[isTap]
+      );
+
+      cl->fl |= F_VPN_IP6SET2;
+      if(gw6->ui[0])
+      {
+        l += sprintf(t + l, "gw6: %X %X %X %X\r\n",
+                     gw6->ui[0],
+                     gw6->ui[1],
+                     gw6->ui[2],
+                     gw6->ui[3]
+        );
+      }
+
+    }
+#endif
     cl->ipv4 = ip;
     cl->ipv4bcast = ip | ~msk; // ~vpn_nmask[isTap];
     cl->fl |= F_VPN_IPSET;
@@ -1660,6 +2016,23 @@ found_free_ip:;
 
   return 0;
 }
+
+int onVPNIPv6Update(CfgParam *th)
+{
+  int i = (long) th->vv;
+  char *t =  IPv6Addr(tuntap_ipv6a[i].us, *(char **)th->v);
+  if(tuntap_ipv6a[i].ui)
+  {
+    if(t && *t == '/')
+    {
+      tuntap_ipv6plen[i] = atoui(t + 1);
+    }
+    else tuntap_ipv6plen[i] = 64;
+  }
+  return 1;
+}
+
+
 #endif //VPNCLIENT_ONLY
 
 int VPNclient::RecvPkt()
@@ -1866,7 +2239,7 @@ int ReInitTUNTAP(char *reason, int i)
   CancelIo(tuntap_fds[i]);
   close(tuntap_fds[i]);
   tun_alloc(i);
-  if(i == INDEX_CLIENT && vpn_cln_connected) tun_up(i, vpn_cln_connected->ipv4, client_nmask, vpn_cln_connected->ipv4gw, client_dns );
+  if(i == INDEX_CLIENT && vpn_cln_connected) tun_up(i, vpn_cln_connected->ipv4, client_nmask, vpn_cln_connected->ipv4gw, client_dns);
   return (int) tuntap_fds[i];
 }
 
@@ -2562,6 +2935,19 @@ void ChkEmpty(char *p)
 }
 #endif
 
+char *GetV6Addr(char *t, addr_v6_t *ip6)
+{
+  int i;
+  for(i = 0; i<4; i++)
+  {
+    if(!t) break;
+    t = SkipSpace(t);
+    ip6->ui[i] = strtoul(t, &t, 16);
+  }
+
+  return t;
+}
+
 int VPNclient::ClientConnect(OpenSSLConnection *x)
 {
   char bfr[2048];
@@ -2862,6 +3248,27 @@ if( vpn_scripts_up[2] && vpn_scripts_up[2][0] )
   }
 #endif
 
+#ifdef USE_IPV6
+
+  ipv6gw.ui[0] = 0;
+  t = GetVar(http_var, "ipv6");
+  if(t)
+  {
+    t = GetV6Addr(t, tuntap_ipv6a + 2);
+    if(t && *t == ' ')
+      tuntap_ipv6plen[2] = strtoul(t + 1, 0, 16);
+
+    if(!tuntap_ipv6plen[2])
+      tuntap_ipv6plen[2] = 120;
+    t = GetVar(http_var, "gw6");
+    if(t)
+    {
+      GetV6Addr(t, &ipv6gw);
+    }
+  }
+
+#endif
+
   tmout = GetTickCount();
 
 #ifdef USE_IPV6
@@ -3066,6 +3473,7 @@ err_s:
       }
 
 #ifdef  VPN_UPDATE_NET
+      RestoreGW6();
       if(old_ipv4gw) {
         UpdateDefaultGW(old_ipv4gw, 0, 1);
         DelIPAddres(INDEX_CLIENT);

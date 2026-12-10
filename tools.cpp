@@ -486,6 +486,13 @@ uint GetIPv4(sockaddr_in* xsa)
 #endif
 }
 
+addr_v6_t *GetIPv6(sockaddr_in* xsa)
+{
+  if(((sockaddr_in6 *)xsa)->sin6_family == AF_INET6)
+    return (addr_v6_t *) &((sockaddr_in6 *)xsa)->sin6_addr;
+  return 0;
+}
+
 int utf2unicode(uchar *s, ushort *cm)
 {
   int r = 0;
@@ -779,6 +786,26 @@ void MyUnlockOwn(shs_mutex_t &x) {
     MyUnlock(x);
   }
 }
+
+
+#ifdef DYNMUTEX
+void shs_mutex_t::Destroy()
+{
+#ifdef USE_SEM
+  if(x.sem_state & SEM_INITED)
+  {
+    sem_destroy(&sem);
+    sem_state = 0;
+  }
+#elif  defined(USE_WINMUTEX)
+  if(hSem)
+  {
+    CloseHandle(hSem);
+    hSem = 0;
+  }
+#endif
+}
+#endif
 
 
 #ifdef SYSUNIX

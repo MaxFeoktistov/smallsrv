@@ -637,7 +637,12 @@ CfgParam ConfigParams[] = {
   {"tun_ip", 20, 0, (uint *)&tuntap_ipv4[0], CXS(S1t2T_3296505, "Set Tun interface IP address")},
   {"tun_nmask", 20, 0, (uint *)&tuntap_ipv4nmask[0], CXS(S1t2T_5261510, "Set Tun interface netmask")},
 
+  {"notun_iv6", 1, 0, (uint *)0, CXS(S1T_4968734, "Do not use IPv6 for tun" ), 0, 0, onCfgChangeDisable},
+  {"tun_iv6", 60, 0, (uint *)&tuntap_ipv6[0], CXS(S1T_11925760, "Set Tun interface IPv6 address / prefix_len"), 0, 0, onVPNIPv6Update},
+
   {"tap_ip", 20, 0, (uint *)&tuntap_ipv4[1], CXS(S1t2T_3238348, "Set Tap interface IP address")},
+  {"notap_iv6", 1, 0, (uint *)0, CXS(S1T_4967710, "Do not use IPv6 for tap" ), 0, 0, onCfgChangeDisable},
+  {"tap_iv6", 60, 0, (uint *)&tuntap_ipv6[1], CXS(S1T_11924736, "Set Tap interface IPv6 address / prefix_len"), 0, (void *)1, onVPNIPv6Update},
   {"tap_nmask", 20, 0, (uint *)&tuntap_ipv4nmask[1], CXS(S1t2T_5189673, "Set Tap interface netmask")},
 
   {"tun_script_up", 256, 0, (uint *)&vpn_scripts_up[0], CXS(S1t2T_6317118, "Run init script for Tun device")},
@@ -649,10 +654,14 @@ CfgParam ConfigParams[] = {
 
   {"tun_remote_ip", 20, 0, (uint *)&vpn_first_remote_ipc[0], CXS(S1t2T_7776209, "First IP address to allocate for remote client that connected to Tun. (Optional)")},
   {"tun_remote_max", 0, 1024, (uint *)&vpn_total_remote_ip[0], CXS(S1t2T_8186840, "Total IP addresses to allocate for remote client that connected to Tun. (Optional. Set to 0 to use external DHCP server, or another methods)")},
+  {"tun_remote_iv6", 50, 0, (uint *)&vpn_first_remote_ip6c[0], CXS(S1T_32017978, "First IPv6 address to allocate for remote client that connected to Tun. (Optional)"), 0, tuntap_ipv6a, onIPv6Update},
   {"tun_remote_dns", 250, 0, (uint *)vpn_dns, CXS(S1t2T_4946453, "DNS servers that will be offered to the TUN client. Through coma (Optional)")},
+
 
   {"tap_remote_ip", 20, 0, (uint *)&vpn_first_remote_ipc[1], CXS(S1t2T_7690692, "First IP address to allocate for remote client that connected to Tap. (Optional)")},
   {"tap_remote_max", 0, 1024, (uint *)&vpn_total_remote_ip[1], CXS(S1t2T_8097903, "Total IP addresses to allocate for remote client that connected to Tap. (Optional. Set to 0 to use external DHCP server, or another methods)")},
+
+  {"tap_remote_iv6", 50, 0, (uint *)&vpn_first_remote_ip6c[1], CXS(S1T_32017466, "First IPv6 address to allocate for remote client that connected to Tap. (Optional)"), 0, tuntap_ipv6a + 1, onIPv6Update},
   {"tap_remote_dns", 250, 0, (uint *)(vpn_dns+1), CXS(S1t2T_4877845, "DNS servers that will be offered to the TAP client. Through coma (Optional)")},
 
   {"tap_fix_map", 3, FL3_VPN_UPDMAC, (uint *)0, CXS(S1T_11905076, "Fix destination MAC in packets for TAP" )},

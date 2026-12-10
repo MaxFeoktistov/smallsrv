@@ -211,6 +211,7 @@ typedef union{
   u16 us[8];
   u32 ui[4];
   u64 ull[2];
+  in6_addr a;
 } addr_v6_t;
 
 struct Req
@@ -479,6 +480,8 @@ int CmpIP(TSOCKADDR *a, TSOCKADDR *b);
 int inline CmpIP(TSOCKADDR *a, TSOCKADDR *b){return a->sin_addr. S_ADDR == b->sin_addr. S_ADDR; }
 #endif
 uint GetIPv4(sockaddr_in* xsa);
+addr_v6_t *GetIPv6(sockaddr_in* xsa);
+
 //int FndLimit(int lst,LimitCntr **ip, LimitCntr **net, sockaddr_in *sa );
 int FndLimit(int lst,LimitBase **ip, LimitBase **net, sockaddr_in *sa );
 
@@ -807,6 +810,8 @@ int onCfgChangeNoFlag(CfgParam *th);
 int onCfgChangeExt(CfgParam *th);
 int onCfgToStrExt(CfgParam *th, char *bfr);
 int onCfgChangeDNS4Mail(CfgParam *th);
+int onIPv6Update(CfgParam *th);
+int onVPNIPv6Update(CfgParam *th);
 
 int MyLockTimeout(shs_mutex_t &x, int dedlock);
 int MyLock(shs_mutex_t &x);

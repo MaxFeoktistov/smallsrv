@@ -1033,10 +1033,16 @@ lbe1:;
           i = _hread(h, xin_buf, l);
           if( (i <= 0) || send(s, xin_buf, i, 0) <= 0)break;
         } while( (l1 -= i) > 0 ) ;
+
       }
     _lclose(h);
 #undef l
 ex1:;
+    if(fl & F_GZ)
+    {
+      GZEnd();
+      fl &= ~F_GZ;
+    }
 
     DBGLA("exit fl=%X KeepAlive=%lX", fl, (long)KeepAlive )
 

@@ -32,12 +32,16 @@
 #include <net/ethernet.h>
 #include <net/route.h>
 #include <net/if_arp.h>
-// #ifdef ARM
-// #include <net/if.h>
-// #else
+#include <net/if.h>
+#ifndef ARM
+//#include <net/if.h>
 #include <linux/if.h>
-// #endif
+#endif
+//#include <linux/if.h>
 #include <linux/if_tun.h>
+#ifndef ARM
+#include <linux/ipv6.h>
+#endif
 #include "srv.h"
 
 #elif defined(VPN_WIN)
@@ -195,7 +199,8 @@ struct VPNclient : public Req
   VPNUserLimit *limits;
 
 #ifdef USE_IPV6
-  in6_addr ipv6[2];
+  //in6_addr ipv6[2];
+  addr_v6_t ipv6[2];
 #endif
   int  pos_pkt;
   union {
@@ -281,6 +286,13 @@ extern int vpn_client_port;
 extern VPNUserLimit *vpn_limits;
 extern char *vpn_limit_fname;
 
+extern char* tuntap_ipv6[3];
+extern uint tuntap_ipv6plen[3];
+extern addr_v6_t tuntap_ipv6a[3];
+extern addr_v6_t ipv6gw;
+extern char* vpn_first_remote_ip6c[2];
+extern uint vpn_first_remote_ip[2];
+extern addr_v6_t vpn_first_remote_ip6[2];
 
 
 #ifdef VPN_WIN

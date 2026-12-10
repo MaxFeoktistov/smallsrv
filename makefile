@@ -22,7 +22,7 @@
 #
 #
 
-VERSION=3.06.43test6
+VERSION=3.06.43test7
 VERSIONT=3.06.43test
 VERSION_CODE=0x30643
 BUDIR=../site/30643/
@@ -273,7 +273,7 @@ all: n_all
 
 else
 
-#all: wo/http.exe
+# all: wo/http.exe
 #all: wo/httpg.exe
 
 #all: o64/httpdu.exe o/httpd.exe
