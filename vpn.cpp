@@ -22,7 +22,7 @@
  *
  */
 
-//#define DEBUG_VERSION 1
+#define DEBUG_VERSION 1
 
 #include "mstring1.h"
 #include "vpn.h"
@@ -496,9 +496,7 @@ int tun_alloc(int index)
 {
   struct ifreq ifr;
   int fd, err;
-  uint ip = 0, m = 0;
   int r;
-  char *t;
 
   if( (fd = open(tundev, O_RDWR | O_CLOEXEC)) < 0 )
   {
@@ -539,8 +537,12 @@ int tun_alloc(int index)
       DBGLA("Tap MAC: %llX", vpn_mac[index])
     }
   }
+#ifndef VPNCLIENT_ONLY
   if(index < 2)
   {
+    char *t;
+    uint ip = 0, m = 0;
+
     maxVPNset.Set(fd);
     ip = 0;
     m = 0;
@@ -550,8 +552,15 @@ int tun_alloc(int index)
       m = ConvertIP(t = tuntap_ipv4nmask[index]);
       tuntap_ipv4a[index] = ip;
     }
+
+    if(tuntap_ipv6[index] && tuntap_ipv6[index][0] )
+    {
+      UpdateIPv6(index);
+    }
+
     tun_up(index, ip, m, ip, 0);
   }
+#endif
   return fd;
 }
 #endif
@@ -797,7 +806,17 @@ HANDLE tun_alloc(int index)
       m = ConvertIP(t = tuntap_ipv4nmask[index]);
       tuntap_ipv4a[index] = ip;
     }
-    if(index < 2) tun_up(index, ip, m, ip, 0);
+
+#ifndef VPNCLIENT_ONLY
+    if(index < 2)
+    {
+      if(tuntap_ipv6[index] && tuntap_ipv6[index][0] )
+      {
+        UpdateIPv6(index);
+      }
+      tun_up(index, ip, m, ip, 0);
+    }
+#endif
   }
   return h;
 };
@@ -2017,10 +2036,11 @@ found_free_ip:;
   return 0;
 }
 
-int onVPNIPv6Update(CfgParam *th)
+
+void UpdateIPv6(int i)
 {
-  int i = (long) th->vv;
-  char *t =  IPv6Addr(tuntap_ipv6a[i].us, *(char **)th->v);
+  char *t = IPv6Addr(tuntap_ipv6a[i].us, tuntap_ipv6[i]);
+
   if(tuntap_ipv6a[i].ui)
   {
     if(t && *t == '/')
@@ -2029,11 +2049,19 @@ int onVPNIPv6Update(CfgParam *th)
     }
     else tuntap_ipv6plen[i] = 64;
   }
+}
+
+int onVPNIPv6Update(CfgParam *th)
+{
+  int i = (long) th->vv;
+
+  UpdateIPv6(i);
+
   return 1;
 }
 
-
 #endif //VPNCLIENT_ONLY
+
 
 int VPNclient::RecvPkt()
 {
@@ -2371,6 +2399,10 @@ int VPN_Init()
   {
     if(vpn_first_remote_ipc[i] && vpn_first_remote_ipc[i][0])
       vpn_next_remote_ip[i] = vpn_first_remote_ip[i] = ConvertIP(t = vpn_first_remote_ipc[i]);
+
+    if(vpn_first_remote_ip6c[i] && vpn_first_remote_ip6c[i][0])
+      IPv6Addr(vpn_first_remote_ip6[i].us, vpn_first_remote_ip6c[i]);
+
     /*
        if(vpn_gwc[i] && vpn_gwc[i][0])
          vpn_gw[i] = ConvertIP(t=vpn_gwc[i]);

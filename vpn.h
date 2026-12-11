@@ -318,6 +318,7 @@ void LoadVPNLimits();
 void ClearLimits(uint end, uint pp);
 void VPNSaveLimit();
 void VPNLoadLimit();
+void UpdateIPv6(int idx);
 
 }
 #endif
