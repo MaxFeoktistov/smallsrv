@@ -22,7 +22,7 @@
  *
  */
 
-#define DEBUG_VERSION 1
+// #define DEBUG_VERSION 1
 
 #include "mstring1.h"
 #include "vpn.h"
@@ -33,11 +33,7 @@
 #define IPv6Addr IPv6Addr_w
 #define _TIME_H_
 #define _WS2IPDEF_
-//#include <winsock2.h>
-//#include <ws2tcpip.h>
-
 #include <iphlpapi.h>
-//#include <netioapi.h>
 #undef in6_addr
 #undef IPv6Addr
 #endif
@@ -53,10 +49,6 @@
 #endif
 
 const char FmtShortVPN [] = ">>%.256s VPN   in:%llu out:%llu time: %us %s\r\n";
-
-
-
-//#include <stdio.h>
 
 EXTERN_C_BEG
 
@@ -202,7 +194,6 @@ VPNUserLimit *vpn_limits;
 
 
 void OnPktFromIf(uchar *pkt, int i);
-//int tun_up(uint index, uint ip, uint mask, uint gw, char *dns, addr_v6_t *ip6, addr_v6_t *gw6);
 int tun_up(uint index, uint ip, uint mask, uint gw, char *dns);
 
 int  RunScript(char *cmd)
@@ -297,17 +288,6 @@ char *AddLastPartOfCmd(int index, char *client_ip)
 int RunDownScript(int index, int ip)
 {
   char cmd[512];
-  /*
-  client_ip[0] = 0;
-  char *p = client_ip + 1;
-
-  if(INDEX_CLIENT == index && vpn_cln_connected)
-  {
-    IP2S(client_ip + 1, &vpn_cln_connected->sa_c);
-    client_ip[0] = ' ';
-  }
-  */
-
 
   if(vpn_scripts_down[index] && vpn_scripts_down[index][0])
   {
@@ -344,7 +324,6 @@ int RunDownScript(int index, int ip)
 };
 
 #ifdef VPN_LINUX
-//int tun_up(uint index, uint ip, uint mask, uint gw, char *dns, addr_v6_t *ip6, addr_v6_t *gw6)
 int tun_up(uint index, uint ip, uint mask, uint gw, char *dns)
 {
   int aflag = 0;
@@ -1960,6 +1939,7 @@ found_free_ip:;
       ip6->ull[0] = first6->ull[0];
       ip6->ui[2] = first6->ui[2];
       ip6->ui[3] = htonl( htonl(first6->ui[3]) + d);
+      /*
       l += sprintf(t + l, "ipv6: %X %X %X %X %X\r\n",
                    ip6->ui[0],
                    ip6->ui[1],
@@ -1967,16 +1947,26 @@ found_free_ip:;
                    ip6->ui[3],
                    tuntap_ipv6plen[isTap]
       );
+      */
+
+      l += sprintf(t + l, "ipv6: ");
+      l += IPv6S(t + l, ip6->a);
+      l += sprintf(t + l, "/%u\r\n", tuntap_ipv6plen[isTap]);
 
       cl->fl |= F_VPN_IP6SET2;
       if(gw6->ui[0])
       {
+        /*
         l += sprintf(t + l, "gw6: %X %X %X %X\r\n",
                      gw6->ui[0],
                      gw6->ui[1],
                      gw6->ui[2],
                      gw6->ui[3]
         );
+        */
+        l += sprintf(t + l, "gw6: ");
+        l += IPv6S(t + l, gw6->a);
+        l += sprintf(t + l, "\r\n");
       }
 
     }
@@ -2279,7 +2269,8 @@ void OnPktFromIf(uchar *pkt, int i)
   for(k = 0; k < vpn_count; k++)
   {
     r = vpn_list[k]->SendIsUs(pkt, i);
-    if( r < 0 ) {
+    if( r < 0 )
+    {
       DBGLA("Send error %d", r)
       CloseVPNClient(k);
     }
@@ -2966,7 +2957,7 @@ void ChkEmpty(char *p)
     sprintf(p, "%X", Rnd() );
 }
 #endif
-
+/*
 char *GetV6Addr(char *t, addr_v6_t *ip6)
 {
   int i;
@@ -2979,6 +2970,7 @@ char *GetV6Addr(char *t, addr_v6_t *ip6)
 
   return t;
 }
+*/
 
 int VPNclient::ClientConnect(OpenSSLConnection *x)
 {
@@ -3286,16 +3278,19 @@ if( vpn_scripts_up[2] && vpn_scripts_up[2][0] )
   t = GetVar(http_var, "ipv6");
   if(t)
   {
-    t = GetV6Addr(t, tuntap_ipv6a + 2);
-    if(t && *t == ' ')
-      tuntap_ipv6plen[2] = strtoul(t + 1, 0, 16);
+    t = IPv6Addr(tuntap_ipv6a[2].us, t); // GetV6Addr(t, tuntap_ipv6a + 2);
+    //if(t && *t == ' ')
+    //  tuntap_ipv6plen[2] = strtoul(t + 1, 0, 16);
+    if(t && *t == '/')
+      tuntap_ipv6plen[2] = strtoul(t + 1, 0, 10);
 
     if(!tuntap_ipv6plen[2])
       tuntap_ipv6plen[2] = 120;
     t = GetVar(http_var, "gw6");
     if(t)
     {
-      GetV6Addr(t, &ipv6gw);
+      //GetV6Addr(t, &ipv6gw);
+      IPv6Addr(ipv6gw.us, t);
     }
   }
 

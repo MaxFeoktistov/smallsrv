@@ -1,4 +1,4 @@
-smallsrv (3.06.43test7) unstable; urgency=low
+smallsrv (3.06.43test9) unstable; urgency=low
 
   * Now VPN server can send limits state to the clients and VPN
     client can show limits state from the server
@@ -10,7 +10,7 @@ smallsrv (3.06.43test7) unstable; urgency=low
     Debian/Ubuntu
   * Additional IPv6 support has been added to the VPN.
 
- -- Maksim Feoktistov <max@smallsrv.com>  Wed, 09 Dec 2026 21:11:39 +0400
+ -- Maksim Feoktistov <max@smallsrv.com>  Sat, 12 Dec 2026 16:04:19 +0400
 
 smallsrv (3.06.42) unstable; urgency=low
 
