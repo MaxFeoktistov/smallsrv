@@ -1,4 +1,4 @@
-smallsrv (3.06.43test9) unstable; urgency=low
+smallsrv (3.06.43test10) unstable; urgency=low
 
   * Now VPN server can send limits state to the clients and VPN
     client can show limits state from the server
@@ -9,8 +9,10 @@ smallsrv (3.06.43test9) unstable; urgency=low
   * Updated .deb package for compatibility with newer versions of
     Debian/Ubuntu
   * Additional IPv6 support has been added to the VPN.
+  * Fixed bug in webmail. (Thanks for Deus Rex)
+  * Fixed bug in FTP proxy. (Thanks for Deus Rex)
 
- -- Maksim Feoktistov <max@smallsrv.com>  Sat, 12 Dec 2026 16:04:19 +0400
+ -- Maksim Feoktistov <max@smallsrv.com>  Wed, 16 Dec 2026 09:26:54 +0400
 
 smallsrv (3.06.42) unstable; urgency=low
 

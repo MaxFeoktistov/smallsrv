@@ -709,7 +709,7 @@ void SRegHTM()
 }
 #undef XHTMLDirHead
 
-inline void Req::PutFTPLine(char *ln, char *bfr)
+inline int Req::PutFTPLine(char *ln, BFILE *bfl)
 {
   int i;
   char *t, *ar[10], *p;
@@ -724,8 +724,9 @@ inline void Req::PutFTPLine(char *ln, char *bfr)
       { if(*ln == 'd')p = "/";
 lbo:
         if(WORD_PTR(*ar[7]) != '.')
-          send(s, bfr, sprintf(bfr, HTMLDirBody, ar[7], p, ar[7], p, ar[7], p, ar[3], ar[3], ar[7], p, ar[4], ar[5], ar[6], ar[4], ar[5], ar[6]), 0);
-        return ;
+         return  bfl->bprintf(HTMLDirBody, ar[7], p, ar[7], p, ar[7], p, ar[3], ar[3], ar[7], p, ar[4], ar[5], ar[6], ar[4], ar[5], ar[6]);
+          //send(s, bfr, sprintf(bfr, HTMLDirBody, ar[7], p, ar[7], p, ar[7], p, ar[3], ar[3], ar[7], p, ar[4], ar[5], ar[6], ar[4], ar[5], ar[6]), 0);
+
       }
     }
   }
@@ -735,19 +736,26 @@ lbo:
     if( DWORD_PTR(*ar[3]) == 0x5249443C x4CHAR("<DIR") ) p = "/";
     goto lbo;
   }
+  return 1;
 };
 
 char * Req::PutFTPDir(char *ln, char *bfr)
 { char *t;
   int  tt, n;
+  BFILE bfl;
+  bfl.Init(this, (PrintFlush) Snd, bfr);
+
   while( (t = strchr(ln, '\n')) )
   { tt = '\n'; n = 1;
     if(t[-1] == '\r') {--t; tt = '\r'; n = 2;}
     *t = 0;
-    if( (t - ln) >= 32 )PutFTPLine(ln, bfr);
+    if( (t - ln) >= 32 )
+      if (PutFTPLine(ln, &bfl) <= 0)
+        return 0;
     *t = tt;
     ln = t + n;
   }
+  bfl.fflush();
   return ln;
 }
 

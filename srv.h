@@ -393,7 +393,7 @@ struct Req
  void HTTPOutCurentLog(char *);
  void HTTPAdminErrorMessage(char *msg,char *b)
  {Send(b,sprintf(b,"<hr><h1><br><i>Error: %s</i><br></h1><hr><br>",msg));}
- inline void PutFTPLine(char *ln,char *bfr);
+ inline int PutFTPLine(char *ln, BFILE *bfl);
  void OutDirTop();
  void OutDirBottom(char *bfr);
  int ChkValidPth(char *p,char *b);

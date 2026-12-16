@@ -578,7 +578,7 @@ int ProxyAntivirus(char *fname,char *url)
 int Req::ProxyReq()
 {
   char *p, *in_buf, *ibf, *t, *t2, *t3, *t4, *t6, *u,
-       *nocashe, *auth, *ModifiedSince, *fname; 
+       *nocashe, *auth, *ModifiedSince, *fname;
   int l, h, i, rcode, pr, j;
   ulong xu;
   union {sockaddr prt; sockaddr_in prti;};
@@ -952,12 +952,23 @@ utfAgain:
         //if( (FGetCMD(ss,p)/100) != 1  // !=150)
         //  )goto lerr3;
         if(t3[-1] == '/')
-        { OutDirTop();
+        {
+          int rxlen;
+          OutDirTop();
           i = 0;
-          while( (i += Xrecv(ss_ftp, in_buf + i, 0x8000, fs, PRXTimeout)) > 0 )
-          { tin += i;
-            in_buf[i] = 0;  t4 = PutFTPDir(in_buf, in_buf + i + 20);
-            if( (i -= t4 - in_buf) > 0)memcpy(in_buf, t4, i); else i = 0;
+          while( (rxlen = Xrecv(ss_ftp, in_buf + i, 0x8000, fs, PRXTimeout)) > 0 )
+          {
+            i += rxlen;
+            tin += i;
+            in_buf[i] = 0;
+            t4 = PutFTPDir(in_buf, in_buf + i + 20);
+            if (!t4)
+              goto lerr4;
+            if (t4 == in_buf && i > 4096)
+              break;
+            if( (i -= t4 - in_buf) > 0)
+              memcpy(in_buf, t4, i);
+            else i = 0;
             tin -= i;
           }
           OutDirBottom(in_buf);

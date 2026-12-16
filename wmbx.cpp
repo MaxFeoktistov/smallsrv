@@ -1958,7 +1958,7 @@ void OMsg::OutMSGEdt()
     do {
       while(*t == ' ' || *t == '`' || *t == '\'' )++t;
       qq[i++] = *t;
-    } while(t = strchr(t, ' '));
+    } while(i < 6 && (t = strchr(t, ' ')));
     qq[i] = 0;
   } else
   { qq[0] = fromemail[0];
@@ -2025,7 +2025,7 @@ void OMsg::OutQuote()
     do {
       while(*t == ' ' || *t == '`' || *t == '\'' )++t;
       qq[i++] = *t;
-    } while(t = strchr(t, ' '));
+    } while(i<6 && (t = strchr(t, ' ')));
     qq[i] = 0;
   } else
   { qq[0] = fromemail[0];
