@@ -1210,11 +1210,6 @@ ex1:
 #undef SendPrint
 
 
-struct PopName {
-  ulong name, size;
-};
-
-
 
 #include "pop3d.cpp"
 #undef send

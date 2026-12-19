@@ -1,8 +1,8 @@
 /*
- * Copyright (C) 1999-2020 Maksim Feoktistov.
+ * Copyright (C) 1999-2026 Maksim Feoktistov.
  *
  * This file is part of Small HTTP server project.
- * Author: Maksim Feoktistov 
+ * Author: Maksim Feoktistov
  *
  *
  * Small HTTP server is free software: you can redistribute it and/or modify it
@@ -15,11 +15,11 @@
  * General Public License for more details.
  *
  * You should have received a copy of the GNU General Public License
- * along with this program.  If not, see https://www.gnu.org/licenses/ 
+ * along with this program.  If not, see https://www.gnu.org/licenses/
  *
  * Contact addresses for Email:  support@smallsrv.com
  *
- * 
+ *
  */
 
 
@@ -37,6 +37,10 @@ extern uchar *dtime;
 #define dns_basetime dns_filehead.dns_basetime
 #define dns_incache dns_filehead.dns_incache
 
+#define MAX_DMSG_SIZE      1232
+#define MAX_DMSG_SIZE_BE 0xD004
+#define DEF_DMSG_SIZE    0x200
+#define DEF_DMSG_SIZE_BE 0x2
 
 struct d_msg{
  ushort id,flags;
@@ -44,7 +48,7 @@ struct d_msg{
   t2,ancount,
   t3,nscount,
   t4,arcount;
- char buf[500];
+  char buf[MAX_DMSG_SIZE];
 } __attribute__ ((packed));
 
 struct d_msgs{
@@ -53,10 +57,18 @@ struct d_msgs{
   t2,ancount,
   t3,nscount,
   t4,arcount;
- char buf[2];
+  char buf[2];
 } __attribute__ ((packed));
 #define d_msgDOH 1
 
+struct edns_record_t {
+  uchar dn_zero;
+  ushort opt;
+  ushort payload_len;
+  u32    ext_rcode;
+  ushort rdlen;
+  char  rdata[0];
+} __attribute__ ((packed));
 
 struct DHCPbase{
 DHCPbase *next;

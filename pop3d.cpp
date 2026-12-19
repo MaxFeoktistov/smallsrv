@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 1999-2025 Maksim Feoktistov.
+ * Copyright (C) 1999-2026 Maksim Feoktistov.
  *
  * This file is part of Small HTTP server project.
  * Author: Maksim Feoktistov
@@ -33,6 +33,10 @@
 #endif
 
 
+struct PopName {
+  ulong name, size;
+};
+
 int cmpPopName(PopName *a, PopName *b)
 {
   uint aa = a->name;
@@ -61,6 +65,9 @@ int Req::POPReq()
   PopName *pn = 0;
   int cmd = 0, status = 0;
   OpenSSLConnection otls;
+  BFILE bfl;
+
+
 
   subdir[0] = 0;
 
@@ -83,8 +90,10 @@ int Req::POPReq()
 
   do {
 //  debug("POP:%s\n",rcode) ;
-    if(Send(rcode, rcodeLen) < 0)
-    {dbg("Can\'t send.."); goto ex1;};
+    if(rcodeLen) {
+      if(Send(rcode, rcodeLen) < 0)
+      {dbg("Can\'t send.."); goto ex1;};
+    }
     if(s_flg & FL_FULLLOG)AddToLog(rcode, s, &sa_c46, FmtShrt);
     if(cmd == 0x74697571)break;
 lcnt:
@@ -181,7 +190,7 @@ lbAuthOk:
           }
           if(fl & F_PRX)
           { if((h = CallUp(puser)) < 0)goto ex1x;
-            pn = (PopName *) new char[0x8800];
+            pn = (PopName *) Malloc(0x8800);
             p2p(h, (char *)pn);
             //shutdown(h,2);
             //closesocket(h);
@@ -193,7 +202,7 @@ lbAuthOk:
           bfr[0] = 0;
           // if(sf) {    sprintf(bfr, "%.255s" FSLUSHS,sf);    }
           sprintf(pth, "%.255s" FSLUSHS "mbox" FSLUSHS "%s*.msg", d = dir, subdir);
-          pn = new PopName[0x3028];
+          pn = (PopName *) Malloc(sizeof(PopName) * 0x3028 + 0x8000);
           mboxLen = 0;
           mboxCount = 0;
           if( (hdl = FindFirstFile(pth, &fnds)) != INVALID_HANDLE_VALUE )
@@ -210,8 +219,9 @@ lbAuthOk:
             FindClose(hdl);
             qsort(pn, mboxCount, sizeof(*pn), (cmp_t) cmpPopName);
           }
-          if(mboxCount < 0x2000)bb = (char *) (pn + mboxCount + 2);
-          else bb = new char[0x8100];
+          //if(mboxCount < 0x2000)bb = (char *) (pn + mboxCount + 2);
+          //else bb = new char[0x8100];
+          bfl.Init(this, (PrintFlush) Snd, (bb =(char *) (pn + mboxCount + 2) ));
           sprintf(bb, "POP: login in %.20s;%.64s\r\n", puser->name, pth);
           AddToLog(bb, s, &sa_c46);
         case 0x74617473 x4CHAR("stat")://19:
@@ -230,11 +240,24 @@ lerr:;
         { if( ((i = atoui(tt)) > mboxCount) || !i )goto lerr;
           rcodeLen = sprintf(rcode = bb, "+OK %u %u\r\n", i, (cmd == 0x7473696C x4CHAR("list")) ? pn[i - 1].size : pn[i - 1].name);
         } else
-        { rcodeLen = sprintf(rcode = bb, "+OK %u %u\r\n", mboxCount, mboxLen);
+        {
+          /*
+          rcodeLen = sprintf(rcode = bb, "+OK %u %u\r\n", mboxCount, mboxLen);
           for(i = 0; i < mboxCount; ++i)if( (rcodeLen += sprintf(bb + rcodeLen,
                                                "%u %u\r\n", i + 1, (cmd == 0x7473696C x4CHAR("list")) ? pn[i].size : pn[i].name)) > 0x7C00)break;
           DWORD_PTR(bb[rcodeLen]) = 0x0A0D2E; //".\r\n"
           rcodeLen += 3;
+          */
+          bfl.bprintf("+OK %u %u\r\n", mboxCount, mboxLen);
+          for(i = 0; i < mboxCount; ++i)
+            if( bfl.bprintf("%u %u\r\n",
+                             i + 1,
+                             (cmd == 0x7473696C x4CHAR("list")) ? pn[i].size : pn[i].name) <= 0) goto ex1;
+
+          bfl.bprintf(".\r\n");
+          if (bfl.fflush() <= 0)
+            goto ex1;
+          rcodeLen = 0;
         }
         break;
       case 0x20706F74 x4CHAR("top ")://20:
@@ -289,8 +312,10 @@ ex1:;
   //if(Snd==&TLSSend)SecClose(&otls);
   Close();
   if(pn)
-  { if(mboxCount >= 0x2000)delete bb;
-    delete pn;
+  {
+    //if(mboxCount >= 0x2000)delete bb;
+    //delete pn;
+    free(pn);
   }
   return 0;
 };

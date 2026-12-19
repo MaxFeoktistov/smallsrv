@@ -24,7 +24,9 @@
 
 
 #ifndef SRV_H
+
 //#define DEBUG_VERSION 1
+
 #include "srv.h"
 #include "mstring1.h"
 #endif
@@ -184,6 +186,9 @@ struct rrpart {
 #define  rtypeANY  -1
 #define  rtypeCAA  257
 #define  rtypeTLSA 52
+#define  rtypeEDNS 0x29
+
+#define  rtypeEDNS_BE 0x2900
 
 
 
@@ -963,6 +968,52 @@ int AList::Find(ulong b)
   return 0;
 }
 
+
+
+char* SkipName(char *s)
+{
+  uchar a;
+  char *s0 = s;
+
+  while((a = * (uchar *) s))
+  {
+    if(a >= 0xC0)
+      return s + 2;
+    s += a;
+    if((s - s0) > 64)
+      return 0;
+  }
+
+  return s + 1;
+}
+
+edns_record_t * FindEdns(char *dmmx, int first_rr, int l)
+{
+    union {
+    char *r;
+    edns_record_t * er;
+    rrpart *rr;
+  };
+  char *e = dmmx + l - sizeof(edns_record_t);
+
+  if(!first_rr)
+      return 0;
+  r = dmmx + first_rr;
+  while(r <= e)
+  {
+    if(er->dn_zero == 0 && er->opt == rtypeEDNS_BE) // 0x2900
+      return er;
+    r = SkipName(r);
+    if(!r)
+      return 0;
+
+    r += (ushort) htons(rr->rdlength);
+  }
+
+  return 0;
+}
+
+
 struct NSRecordLst;
 
 struct DNSReq
@@ -998,11 +1049,12 @@ struct DNSReq
   AList repled;
 
   uchar cur, ttcnt, rcnt, lnk, aa, a2, a3;
+  uchar first_rr;
   int  typ;
   int  l;
   ushort ll;
   union {
-    char dmmx[80];
+    char dmmx[92];
     ushort us_id;
     struct d_msgs dmms;
   };
@@ -1014,7 +1066,10 @@ struct DNSReq
   void SendReply(d_msg  *pdm);
   void SendErrReply(d_msg  *pdm, char *);
   void FreeDNSReq();
+  edns_record_t * GetEdns() {return FindEdns(dmmx, first_rr, l); }
+
 };
+
 
 #define MAX_DNS_REQ  96
 DNSReq   dreq[MAX_DNS_REQ + 1];
@@ -1024,6 +1079,8 @@ ulong cdreq;
 ushort dns_id;
 shs_mutex_t DOHmutex = SHS_MUTEX_INITIALIZER;
 shs_mutex_t MxNextSend = SHS_MUTEX_INITIALIZER;
+
+
 
 int DNSReq::NextSend(int rs)
 {
@@ -1043,6 +1100,26 @@ int DNSReq::NextSend(int rs)
     debug("Error typ=%u %u %u %d %d", typ, l, alist.n, rs, ttcnt);
     return alist.n;
   }
+ /*
+  if(state & dnsstEDNS) //(dmms.arcount)
+  {
+    edns_record_t *er = GetEdns();
+
+    DBGLA("dmms.arcount: %d %lX", dmms.arcount, (long) er)
+
+    if (er) {
+      if( htons(er->payload_len) > MAX_DMSG_SIZE)
+        er->payload_len = MAX_DMSG_SIZE_BE;
+      er->rdlen = 0;
+      l = er->rdata - dmmx;
+
+      DBGLA("l: %d %lX", l, er->payload_len)
+
+    }
+    else
+      dmms.arcount = 0;
+  }
+  */
 
   for(i = 0; i < alist.n ; ++i)
   {
@@ -1059,7 +1136,7 @@ int DNSReq::NextSend(int rs)
       }
       else
       {
-        ((d_msg *)(dmmx))-> arcount = 0;
+
         sendto(rs, dmmx, l, 0, (sockaddr *) &nsa_cl, sizeof(sockaddr_in) );
         state |= dnsstWAIT_REPLY;
       }
@@ -1136,6 +1213,7 @@ const uchar edns_record[] =
   0,
   0, 0x29,
   0x2, 0,
+  //0x4, 0xD0,
   0, 0, 0, 0,
   0, 0
 };
@@ -1146,11 +1224,27 @@ void DNSReq::SendReply(d_msg  *pdm)
   int j;
   int s;
   j = 0;
-  if( (state & dnsstEDNS) && l < (512 - sizeof(edns_record) )  )
+  if( (state & dnsstEDNS) && l < (sizeof(d_msg) - sizeof(edns_record) )  )
   {
-    memcpy( ((char *)pdm) + l, edns_record, sizeof(edns_record) ) ;
-    l += sizeof(edns_record);
-    pdm->arcount++;
+    edns_record_t *er;
+
+    DBGLA("Reply flg: %X ancount:%d arcount:%d first_rr: %u\n", pdm->flags,  pdm->ancount, pdm->arcount, first_rr)
+
+    if(pdm->arcount && (er = FindEdns((char *)pdm, first_rr, l)))
+    {
+      DBGLA("er found at %d", (int) ((char *) er - (char *) pdm) )
+      if( htons(er->payload_len) > MAX_DMSG_SIZE)
+        //er->payload_len = MAX_DMSG_SIZE_BE;
+        er->payload_len = DEF_DMSG_SIZE_BE;
+      er->rdlen = 0;
+      l = er->rdata - (char *)pdm;
+    }
+    else
+    {
+      memcpy( ((char *)pdm) + l, edns_record, sizeof(edns_record) ) ;
+      l += sizeof(edns_record);
+      pdm->arcount++;
+    }
     state &= ~dnsstEDNS;
   }
   do {
@@ -1163,7 +1257,8 @@ void DNSReq::SendReply(d_msg  *pdm)
       l += 2;
     }
     pdm->id = in_id[j];
-    //   debug("SendReply to %X id=%X l=%u s=%u sudp2=%d",ADDR4(sa_cl), pdm->id,l,s,sudp2);
+
+    DBGLA("Reply to %X id=%X l=%u s=%u ",ADDR4(sa_cl), pdm->id,l,s);
     if(!cnt) break;
 
     {
@@ -1919,6 +2014,7 @@ DNSReq* GetFreeReq(DNSReq* th, ulong hsh)
 
   if(r)
   {
+    edns_record_t *er;
     memcpy(r, th, sizeof(*r));
     r->hsh = hsh;
     r->us_id = ((++dns_id) << 8) | (r - dreq) ;
@@ -1927,8 +2023,30 @@ DNSReq* GetFreeReq(DNSReq* th, ulong hsh)
     r->state |= dnsstUSED;
     r->repled.Init();
     //  debug("Alloc req %X",r->us_id);
-    r->dmms.arcount = 0; // :-[
-    DWORD_PTR(r->dmms.t3) = 0;
+    //r->dmms.arcount = 0; // :-[
+    if(r->dmms.arcount == 1 && (er = r->GetEdns()) )
+    {
+         DBGLA("dmms.arcount: %d %lX", r->dmms.arcount, (long) er)
+
+         if (er) {
+           if( htons(er->payload_len) > MAX_DMSG_SIZE)
+             er->payload_len = MAX_DMSG_SIZE_BE;
+           er->rdlen = 0;
+           r->l = er->rdata - r->dmmx;
+
+           DBGLA("l: %d %lX", r->l, er->payload_len)
+         }
+
+    }
+    else if (r->dmms.arcount) {
+
+      DBGLA("dmms.arcount: %d EDNS not found", r->dmms.arcount)
+
+      r->l = r->first_rr;
+      r->dmms.arcount = 0;
+    }
+    //DWORD_PTR(r->dmms.t2) = 0;
+    WORD_PTR(r->dmms.t2) = 0;
     cdreq++;
   }
 
@@ -2182,12 +2300,12 @@ ulong WINAPI SetDNSServ(void * fwrk)
   DNSReq *pdreq, *pdreq2;
   union {
     DNSReq th;
-    char   bb[1600];
+    char   bb[sizeof(DNSReq) + 1100];
   };
   fd_set set;
   fd_set er_set;
   timeval tval;
-#define bfx  (bb + sizeof(DNSReq)+512 )
+#define bfx  (bb + sizeof(DNSReq) + 512 )
 #define bfr (bb+1048)
 
   int i, j, k, soik, soi;
@@ -2337,7 +2455,7 @@ lb_tcpudp:
             (s_flgs[2] & (1 << SDNS_IND)) ? sizeof(sockaddr_in6) :
 #endif
             sizeof(sockaddr_in);
-          if( (th.l = recvfrom(s, dmmc, 600, 0, (sockaddr *)&sa_client, &i) ) > 0 )
+          if( (th.l = recvfrom(s, dmmc, sizeof(d_msg), 0, (sockaddr *)&sa_client, &i) ) > 0 )
           {
             th.doh_ptr = 0;
 lbDOH:
@@ -2348,9 +2466,10 @@ lbDOH:
 
             th.state = dnsstWAIT_REPLY;
             t = DecodeName(bfx, dmm.buf, (char *)pdm ) + 4;
+            th.first_rr = t - dmmc;
             xhst = MkName(bfx);
 
-            DBGLA("3 %d %d %s", s, th.l, bfx);
+            DBGLA("3 s=%d l=%d %s", s, th.l, bfx);
 
             gettimeofday(&tvlast_time, 0);
             cur_time = tvlast_time.tv_sec;
@@ -2401,17 +2520,23 @@ lbDOH:
 
               if( dnsblname && dnsblname[0] && i == 1 &&  (t1 = stristr(bfx, dnsblname)) && ! t1[strlen(dnsblname) ] )
               {
-                PrepareDefAReply(t);
-                if(!ipcnts[1].Find( htonl(ConvertIP(t1 = bfx)) ))
+                u32 blip = ConvertIP(t1 = bfx);
+
+                DBGLA("dnsblname: |%s| %X", dnsblname, blip)
+                if(blip)
                 {
-                  dmm.flags = 0x0385;
+                  PrepareDefAReply(t);
+                  if(!ipcnts[1].Find(htonl(blip)))
+                  {
+                    dmm.flags = 0x0385;
+                    goto lbSend;
+                  }
+                  DWORD_PTR(t[12]) = 0x0200007F ;
+                  t += 16;
+                  ++dmm.ancount;
+                  dmm.flags = 0x0085;
                   goto lbSend;
                 }
-                DWORD_PTR(t[12]) = 0x0200007F ;
-                t += 16;
-                ++dmm.ancount;
-                dmm.flags = 0x0085;
-                goto lbSend;
               }
 
               DDEBUG("")
@@ -2447,13 +2572,14 @@ lbDOH:
 
               fnd.Init();
 
-              DDEBUG("")
-              et = ((char *)dmmc) + 512;
+              DBGLA("find %s", bfx)
+              et = ((char *)dmmc) + sizeof(d_msg);
               if( fnd.Find(host_rr, bfx, xhst, th.typ) )
               {
+
                 PrepareDefAReply(t);
 
-                DBGL("dns reply")
+                DBGLA("dns reply %d th.typ:%X n = %d", th.dmms.ancount, th.typ, fnd.rp.n)
                 switch(th.typ)
                 {
                   case rtypeAXFR:
@@ -2488,6 +2614,8 @@ lbDOH:
 
                   default:
                     t = fnd.AddFound(host_rr, pdm, t, et);
+                    DBGLA("Found  %d %d", th.dmms.ancount, pdm->ancount)
+
                 }
                 pdm->flags = 0x0085; //! 0x0085;
                 goto lbSend;
@@ -2577,7 +2705,9 @@ lbEnd2:
                   }
                   SetCloseExec(sudp2);
                   //  i=512;
-                  //  setsockopt(sudp2,SOL_SOCKET,SO_RCVBUF,(char *)&i,4 );
+                  //i=sizeof(d_msg);
+                  //setsockopt(sudp2,SOL_SOCKET,SO_RCVBUF,(char *)&i,4 );
+
                   (*(sockaddr_in *) (th.sa_cl + 1)).sin_addr.s_addr = 0;
                   (*(sockaddr_in *) (th.sa_cl + 1)).sin_port = 0;
                   (*(sockaddr_in *) (th.sa_cl + 1)).sin_family = AF_INET;
@@ -3128,7 +3258,7 @@ lbEchk:
 
           if( (x | 0xFFFF0020) == 0xFFFF0061 ) //A
           {
-            // debug("typ A found |%.63s| |%.63s| %.63s\r\n",t1,t2,old_name);
+            //DBGLA("typ A found |%.63s| |%.63s| %.63s\r\n",t1,t2,old_name);
             prr->Set(old_name, MkName(old_name), rtypeA, ttl ? ttl : DNS_TTL, 0);
             prr->ip = ConvertIP(t2);
           }
@@ -3377,7 +3507,13 @@ lbErrCAA:
               typ = rtypeCNAME;
             } else  break;
 
-            prr->Set(old_name, MkName(old_name), typ, ttl ? ttl : DNS_TTL, strlen(t2) );
+            k = strlen(t2);
+
+            if( (typ == rtypeNS || typ == rtypeCNAME || typ == rtypePTR) &&
+                k > 1 && t2[k - 1] == '.') t2[--k] = 0;
+
+            prr->Set(old_name, MkName(old_name), typ, ttl ? ttl : DNS_TTL, k);
+
             if(mem)
             {
               strcpy(prr->dr, t2);
@@ -3697,9 +3833,6 @@ lip4:
     }
     setsockopt(sdn, SOL_SOCKET, SO_REUSEADDR, (char *)&one, sizeof(one));
 
-    //   i=512;
-    //   setsockopt(sdn,SOL_SOCKET,SO_RCVBUF,(char *)&i,4 );
-
     /*
      *   i=512;
      *   setsockopt(sdns,SOL_SOCKET,SO_RCVBUF,(char *)&i,4 );
@@ -3812,7 +3945,7 @@ int Secondary::CheckSecondary()
 #endif
   lsa;
   union {
-    uchar bb[512 + 16];
+    uchar bb[1400 + 16];
     d_msg dbb;
   };
   char bfr[68];
@@ -3842,7 +3975,7 @@ int Secondary::CheckSecondary()
   }
   do {
     dbb.id = 0;
-    if( RESelect(5, 300000, 1, sock_secondary) <= 0  || (i = recvfrom(sock_secondary, (char *)bb, 512, 0, (sockaddr *)&lsa, (socklen_t *) (void *) & (i = sizeof(sockaddr)) )) <= 0 )
+    if( RESelect(5, 300000, 1, sock_secondary) <= 0  || (i = recvfrom(sock_secondary, (char *)bb, sizeof(d_msg), 0, (sockaddr *)&lsa, (socklen_t *) (void *) & (i = sizeof(sockaddr)) )) <= 0 )
     {
       debug("DNS: Error check primary DNS server for %s (cant recv reply) %d %s", host, errno, strerror(errno));
       closesocket(sock_secondary);
