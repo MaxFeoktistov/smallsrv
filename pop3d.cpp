@@ -66,8 +66,7 @@ int Req::POPReq()
   int cmd = 0, status = 0;
   OpenSSLConnection otls;
   BFILE bfl;
-
-
+  u32  maxCount = 0x3000;
 
   subdir[0] = 0;
 
@@ -109,17 +108,6 @@ lcnt:
     switch(cmd)
     {
       case 0x61706163 x4CHAR("capa"):
-        /*
-            if(s_aflg&AFL_TLS)
-            {
-              SendConstCMD( "+OK\r\nUSER\r\nUIDL\r\nLIST\r\nSTLS\r\nTOP\r\n.\r\n");
-            }
-            else
-            {
-             SendConstCMD( "+OK\r\nUSER\r\nUIDL\r\nLIST\r\nTOP\r\n.\r\n");
-            }
-        */
-
         rcodeLen = sprintf(rcode = bfr, "+OK\r\nUSER\r\nUIDL\r\nLIST\r\nTOP\r\n");
         if(s_aflg & AFL_TLS)
           rcodeLen += sprintf(rcode + rcodeLen, "STLS\r\n");
@@ -183,8 +171,8 @@ lok:
         {
 lbAuthOk:
           status |= 1;
-          if(IsInIPRange(smtp_range) <= 0) //,htonl(sa_c.sin_addr. S_ADDR)))) //saddr[ntsk]))))
-          { POP3usr[iPOP3usr] = AddrHash(&sa_c); //sa_c.sin_addr. S_ADDR; //saddr[ntsk];
+          if(IsInIPRange(smtp_range) <= 0)
+          { POP3usr[iPOP3usr] = AddrHash(&sa_c);
             iPOP3usr = (++iPOP3usr) & 0xF;
             POP3usrTime = GetTickCount();
           }
@@ -192,17 +180,14 @@ lbAuthOk:
           { if((h = CallUp(puser)) < 0)goto ex1x;
             pn = (PopName *) Malloc(0x8800);
             p2p(h, (char *)pn);
-            //shutdown(h,2);
-            //closesocket(h);
             CloseSocket(h);
             msprintf((char *)pn, "Proxy in:%llu out:%llu %s\r\n", Tin, Tout, puser->name);
             AddToLog((char *)pn, s, &sa_c46, FmtShort);
             goto ex1;
           }
           bfr[0] = 0;
-          // if(sf) {    sprintf(bfr, "%.255s" FSLUSHS,sf);    }
           sprintf(pth, "%.255s" FSLUSHS "mbox" FSLUSHS "%s*.msg", d = dir, subdir);
-          pn = (PopName *) Malloc(sizeof(PopName) * 0x3028 + 0x8000);
+          pn = (PopName *) Malloc(sizeof(PopName) * maxCount + 0x8100);
           mboxLen = 0;
           mboxCount = 0;
           if( (hdl = FindFirstFile(pth, &fnds)) != INVALID_HANDLE_VALUE )
@@ -212,15 +197,21 @@ lbAuthOk:
                 { pn[mboxCount].name = atouix(fnds.cFileName);
                   pn[mboxCount].size = fnds.nFileSizeLow;
                   mboxLen += fnds.nFileSizeLow;
-                  if((++mboxCount) >= 0x3000)break;
+                  if((++mboxCount) >= maxCount) {
+                    void *tmp;
+
+                    maxCount += 1024;
+                    tmp = realloc(pn, sizeof(PopName) * maxCount + 0x8100);
+                    if(!tmp)
+                      break;
+                    pn = (PopName *) tmp;
+                  }
                 }
               }
             } while(FindNextFile(hdl, &fnds));
             FindClose(hdl);
             qsort(pn, mboxCount, sizeof(*pn), (cmp_t) cmpPopName);
           }
-          //if(mboxCount < 0x2000)bb = (char *) (pn + mboxCount + 2);
-          //else bb = new char[0x8100];
           bfl.Init(this, (PrintFlush) Snd, (bb =(char *) (pn + mboxCount + 2) ));
           sprintf(bb, "POP: login in %.20s;%.64s\r\n", puser->name, pth);
           AddToLog(bb, s, &sa_c46);
@@ -241,13 +232,6 @@ lerr:;
           rcodeLen = sprintf(rcode = bb, "+OK %u %u\r\n", i, (cmd == 0x7473696C x4CHAR("list")) ? pn[i - 1].size : pn[i - 1].name);
         } else
         {
-          /*
-          rcodeLen = sprintf(rcode = bb, "+OK %u %u\r\n", mboxCount, mboxLen);
-          for(i = 0; i < mboxCount; ++i)if( (rcodeLen += sprintf(bb + rcodeLen,
-                                               "%u %u\r\n", i + 1, (cmd == 0x7473696C x4CHAR("list")) ? pn[i].size : pn[i].name)) > 0x7C00)break;
-          DWORD_PTR(bb[rcodeLen]) = 0x0A0D2E; //".\r\n"
-          rcodeLen += 3;
-          */
           bfl.bprintf("+OK %u %u\r\n", mboxCount, mboxLen);
           for(i = 0; i < mboxCount; ++i)
             if( bfl.bprintf("%u %u\r\n",
@@ -309,7 +293,6 @@ lerr:;
     };
   } while(1);
 ex1:;
-  //if(Snd==&TLSSend)SecClose(&otls);
   Close();
   if(pn)
   {
