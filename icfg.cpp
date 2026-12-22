@@ -443,6 +443,9 @@ CfgParam ConfigParams[] = {
         " Connection will close, if user is idle for this time.")
   },
 
+  {"limit_pop3_msg", 0, 0xFFFFFF, (uint *)&max_pop3_messages, CXS(S1T_65349204, "The maximum number of messages that the server can display to a client."
+    " 0 means no limit. If a non-zero value is set and the number of messages exceeds it, older messages will be hidden.")},
+
   RANGES(pop, CXS(S2sIP_RANGES, "IPs that can access this server."
                   " Separe single IP by comma and IP ranges with hyphens."), CXS(S2sIP_RANGESD, "Deny IPs that can't access this server."
                       " Separe single IP by comma and IP ranges with hyphens."))

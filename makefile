@@ -22,7 +22,7 @@
 #
 #
 
-VERSION=3.06.43test11
+VERSION=3.06.43test12
 VERSIONT=3.06.43test
 VERSION_CODE=0x30643
 BUDIR=../site/30643/
@@ -292,12 +292,12 @@ else
 
 #all: wo/libsec321.dll
 
-all: i64
+# all: i64
 #all: win
 #all: o64/vpnclient o64/shs_vpnclient
 #all: wo/vpnclient.exe
 #all: wo/shvpnclient.exe
-# all: /dev/shm/shttps/o/1.x o/1.x getstr i32 i64 i32f i64f win arm arm64
+all: /dev/shm/shttps/o/1.x o/1.x getstr i32 i64 i32f i64f win arm arm64
 
 fall: all wo/shvpnclient.exe
 

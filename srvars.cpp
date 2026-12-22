@@ -468,3 +468,4 @@ SysUser* suserList;
 #endif
 
 int  dos_protect_speed = 3;
+uint max_pop3_messages;

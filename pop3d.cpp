@@ -34,7 +34,15 @@
 
 
 struct PopName {
-  ulong name, size;
+  union
+  {
+    struct
+    {
+      u32 name;
+      u32 size;
+    } PACKED;
+    u64  name_size;
+  };
 };
 
 int cmpPopName(PopName *a, PopName *b)
@@ -69,6 +77,12 @@ int Req::POPReq()
   u32  maxCount = 0x3000;
 
   subdir[0] = 0;
+  if(max_pop3_messages)
+  {
+    if(max_pop3_messages < 1024)
+      max_pop3_messages = 1024;
+    maxCount = max_pop3_messages;
+  }
 
 #undef SendCMD
 #undef SendConstCMD
@@ -198,13 +212,29 @@ lbAuthOk:
                   pn[mboxCount].size = fnds.nFileSizeLow;
                   mboxLen += fnds.nFileSizeLow;
                   if((++mboxCount) >= maxCount) {
-                    void *tmp;
+                    if(max_pop3_messages && maxCount >= max_pop3_messages) {
+                      // Fins oldest
+                      j = 0;
+                      for(i=1; i<mboxCount; i++)
+                      {
+                        if(pn[i].name < pn[j].name)
+                          j = i;
+                      }
+                      mboxCount--;
+                      if(j < mboxCount)
+                        //memcpy(pn + j, pn + mboxCount, sizeof(pn[0]));
+                        pn[j].name_size = pn[mboxCount].name_size;
+                    }
+                    else
+                    {
+                      void *tmp;
 
-                    maxCount += 1024;
-                    tmp = realloc(pn, sizeof(PopName) * maxCount + 0x8100);
-                    if(!tmp)
-                      break;
-                    pn = (PopName *) tmp;
+                      maxCount += 1024;
+                      tmp = realloc(pn, sizeof(PopName) * maxCount + 0x8100);
+                      if(!tmp)
+                        break;
+                      pn = (PopName *) tmp;
+                    }
                   }
                 }
               }

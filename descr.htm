@@ -445,6 +445,7 @@ C:\HTTP\WWW т.е. http://127.0.0.1/test.htm==C:\HTTP\WWW\test.htm. А CGI в этом
 <tr><td><b>TCP/IP порт для POP3 сервера</b>. Обычно это 110</td><td><b>pop_port=<i>port</i></b></td></tr>
 <tr><td><b>Запретить POP3 сервер.</b></td><td><b>nopop3_max</b></td></tr>
  <tr><td><b>POP3/SMTP таймаут по бездействию в секундах.</b> По прошествии этого времени, после последней операции, соединение будет закрыто.</td><td><b>pop_timeout=value</b></td></tr>
+ <tr><td><b>Максимальное количество сообщений, которые сервер может отобразить клиенту.</b> 0 означает отсутствие ограничений. Если задано ненулевое значение и количество сообщений превышает его, более старые сообщения будут скрыты.</td><td><b>limit_pop3_msg=value</b></td></tr>
  <tr><td><b>IP с которых разрешен доступ к этому серверу.</b> Разделитель запятая, диапазоны IP записываются через дефис. E.g. 192.168.0.1-192.168.0.16,127.0.0.1</td><td><b>pop_range=value</b></td></tr>
  <tr><td><b>Запрещенные IPs с которых нельзя получить доступ к этому серверу.</b> Разделитель запятая, диапазоны IP записываются через дефис.</td><td><b>pop_deny=value</b></td></tr>
  <tr><td><b>IPv6 IP с которых разрешен доступ к этому серверу.</b> Разделитель запятая, диапазоны IP записываются через дефис. На пример ::1,FE80::-FEFF::</td><td><b>pop6_range=value</b></td></tr>
@@ -619,6 +620,10 @@ C:\HTTP\WWW т.е. http://127.0.0.1/test.htm==C:\HTTP\WWW\test.htm. А CGI в этом
  <tr><td><b>DNS-сервера, которые будут предлагаться TUN пользователю.</b> (Опционально)</td><td><b>tun_remote_dns=value</b></td></tr>
  <tr><td><b>Первый IP адрес для выделения удаленному пользователю подключившемуся к Tap.</b> (Опционально)</td><td><b>tap_remote_ip=value</b></td></tr>
  <tr><td><b>Общее количество IP-адресов, выделенное для Tap подключений.</b></td><td><b>tap_remote_max=value</b></td></tr>
+ <tr><td><b>Первый IPv6-адрес, для выделения удаленному клиенту, подключившемуся через Tun.</b> (Опционально)</td><td><b>tun_remote_iv6=value</b></td></tr>
+ <tr><td><b>Первый IPv6-адрес, для выделения удаленному клиенту, подключившемуся через Tap.</b> (Опционально)</td><td><b>tap_remote_iv6=value</b></td></tr>
+
+
  <tr><td><b>DNS сервера, которые будут предлагаться TAP пользователю.</b> (Опционально)</td><td><b>tap_remote_dns=value</b></td></tr>
  <tr><td><b>Исправлять неправельные MAC-адреса в пакетах для TAP</b></td><td><b>tap_fix_map</b></td></tr>
  <tr><td><b>Установить лимит VPN-трафика на пользователя</b></td><td><b>vpn_user_limit</b></td></tr>
@@ -630,6 +635,7 @@ C:\HTTP\WWW т.е. http://127.0.0.1/test.htm==C:\HTTP\WWW\test.htm. А CGI в этом
  <tr><td><b>Лимит входящего VPN-трафика в месяц.</b> (Мб)</td><td><b>vpn_limit_in_m=value</b></td></tr>
  <tr><td><b>Лимит исходящего VPN-трафика в месяц.</b> (Мб)</td><td><b>vpn_limit_out_m=value</b></td></tr>
  <tr><td><b>Сохраните состояние лимитов в этом файле при выходе</b></td><td><b>vpn_limit_fname=path</b></td></tr>
+ <tr><td><b>Отправлять пользователю информацию о состоянии лимитов.</b></td><td><b>vpn_send_limit</b></td></tr>
  <tr><td><b>Включить подключение к удаленному хосту TLS VPN</b></td><td><b>vpnclient</b></td></tr>
  <tr><td><b>Имя хоста для подключения к удаленному TLS VPN-серверу</b></td><td><b>vpn_remote_host=value</b></td></tr>
  <tr><td><b>TLS VPN порт.</b> (Обычно 443)</td><td><b>vpn_client_port=value</b></td></tr>
@@ -641,6 +647,10 @@ C:\HTTP\WWW т.е. http://127.0.0.1/test.htm==C:\HTTP\WWW\test.htm. А CGI в этом
  <tr><td><b>TLS VPN MTU для клиента.</b></td><td><b>vpn_client_mtu=value</b></td></tr>
  <tr><td><b>Установить IP-адрес VPN-интерфейса клиента</b></td><td><b>tuntap_ip=value</b></td></tr>
  <tr><td><b>Установить маску сети VPN-интерфейса клиента</b></td><td><b>tuntap_nmask=value</b></td></tr>
+ <tr><td><b>Не использовать IPv6 для интерфейса Tun.</b></td><td><b>notun_iv6</b></td></tr>
+ <tr><td><b>Установить IPv6-адрес / длину префикса для интерфейса Tun.</b></td><td><b>tun_iv6=value</b></td></tr>
+ <tr><td><b>Не использовать IPv6 для интерфейса Tap.</b></td><td><b>notap_iv6</b></td></tr>
+ <tr><td><b>Установить IPv6-адрес / длину префикса для интерфейса Tap.</b></td><td><b>tap_iv6=value</b></td></tr>
  <tr><td><b>Запускать сценарий инициализации, когда VPN-соединение установлено</b></td><td><b>vpncln_script_up=path</b></td></tr>
  <tr><td><b>Запускать сценарий деинициалзации при закрытии VPN-соединения</b></td><td><b>vpncln_script_down=path</b></td></tr>
  <tr><td><b>Проверять удаленный сертификат TLS, на подлинность и соответствие имени хоста</b></td><td><b>vpncln_chktls</b></td></tr>

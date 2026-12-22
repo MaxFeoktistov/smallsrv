@@ -1129,6 +1129,8 @@ extern const ulong *FTPcmd;
 extern const char HTMLDirBody2[];
 extern ulong lastbadip[24],nextbadip;
 extern unsigned long NullLong;
+extern uint max_pop3_messages;
+
 char* DecodeName(char *tt,char *s,char *dm);
 char* StrVar(char *p,char *n);
 char* Encode64(char *t,char *s,int cnt);

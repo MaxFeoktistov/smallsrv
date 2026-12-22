@@ -371,6 +371,7 @@ inline void   WFREE(void *p) { HeapFree(id_heap,0,p); }
 #undef  Malloc
 #undef  free
 #define malloc WMALLOC
+#define realloc WREALLOC
 #define Malloc WMALLOC
 #define free WFREE
 inline void * operator new[](unsigned int s)

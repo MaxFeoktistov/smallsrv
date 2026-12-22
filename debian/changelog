@@ -1,4 +1,4 @@
-smallsrv (3.06.43test11) unstable; urgency=low
+smallsrv (3.06.43test12) unstable; urgency=low
 
   * Now VPN server can send limits state to the clients and VPN
     client can show limits state from the server
@@ -13,9 +13,10 @@ smallsrv (3.06.43test11) unstable; urgency=low
   * Fixed bug in FTP proxy. (Thanks for Deus Rex)
   * Support for long reply has been added to DNS server.
   * A little fix in DNS.
-  * A little update POP3 server to support up to 12288 messages.
+  * A small update to the POP3 server: it now supports an unlimited
+    number of messages in a mailbox.
 
- -- Maksim Feoktistov <max@smallsrv.com>  Sat, 19 Dec 2026 11:23:23 +0400
+ -- Maksim Feoktistov <max@smallsrv.com>  Tue, 22 Dec 2026 21:33:58 +0400
 
 smallsrv (3.06.42) unstable; urgency=low
 

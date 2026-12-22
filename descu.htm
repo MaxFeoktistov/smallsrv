@@ -324,6 +324,12 @@ This restriction includes all TCP connections (HTTP,FTP,POP,SMTP,Proxy)</td><td>
 <tr><td><b>Number of HTTP requests working simultaneous.</b>
 Approcsimately 20Kb of memory is reserved for each thread. Usually 12 connections are enought for 3-8 visitors per minute.</td><td>
 <b>max=##</b></td></tr>
+
+<tr><td><b>Limit on the number of idle keep-alive connections waiting</b></td><td><b>keep_alive_max=value</b></td></tr>
+<tr><td><b>Timeout in seconds for idle keep-alive connection</b></td><td><b>keep_alive_timeout=value</b></td></tr>
+<tr><td><b>Check live in seconds for idle keep-alive connection.</b> 0 - use system default. (Supported from Linux 2.4, from Windows 10 v1709)</td><td><b>keep_alive_idle=value</b></td></tr>
+
+
 <tr><td><b>Default file name.</b> Name when requested URL finished by "/".
 (Wildcards are accepted, such as index.* to allow any index file in folder)</td><td><b>def=<i>name.ext</i></b></td></tr>
 <tr><td><b>Error file.</b> Full path to file or script that will be returned if requested file is not found. For CGI or SSI  PATH_INFO variable will contents the name of requested file.</b></td><td><b>error=<i>path\name.ext</i></b></td></tr>
@@ -508,6 +514,7 @@ still upload files here. E.g. /pub/"</td><td><b>ftp_upload=<i>"/dir/"</i></b></t
 
 <tr><td><b>Disable POP3 server.</b></td><td><b>nopop3_max</b></td></tr>
 <tr><td><b>POP3/SMTP session timeout.</b> (in second). Connection will close, if user is idle for this time.</td><td><b>pop_timeout=value</b></td></tr>
+<tr><td><b>The maximum number of messages that the server can display to a client.</b> 0 means no limit. If a non-zero value is set and the number of messages exceeds it, older messages will be hidden.</td><td><b>limit_pop3_msg=value</b></td></tr>
 <tr><td><b>IPs that can access this server.</b> Separe single IP by comma and IP ranges with hyphens. E.g. 192.168.0.1-192.168.0.16,127.0.0.1</td><td><b>pop_range=value</b></td></tr>
 <tr><td><b>Deny IPs that can't access this server.</b> Separe single IP by comma and IP ranges with hyphens.</td><td><b>pop_deny=value</b></td></tr>
 <tr><td><b>IPv6 IPs that can access this server.</b> Separe single IP by comma and IP ranges with hyphens. E.g. ::1,FE80::-FEFF::</td><td><b>pop6_range=value</b></td></tr>
@@ -591,9 +598,9 @@ still upload files here. E.g. /pub/"</td><td><b>ftp_upload=<i>"/dir/"</i></b></t
 <tr><td><b>SMTP server name.</b> (Domain name)</td><td><b>smtp_name=<i>your.domain.name</i></b></td></tr>
 <tr><td><b>Use all virtual hosts as alias domain name.</b></td><td><b>vhalias</b></td></tr>
 <tr><td><b>TCP/IP port for SMTP server.</b> Usually it's 25</td><td><b>smtp_port=<i>port</i></b></td></tr>
-<tr><td><b>Output path.</b> Directory to store messages before send</td><td><b>smtp_out=<i>path</i></b></td></tr>
-<tr><td><b>Sent path.</b> Directory to store messages after sent</td><td><b>smtp_sent=<i>path</i></b></td></tr>
-<tr><td><b>Error path.</b> Directory to store messages, that can't be sent</td><td><b>smtp_err=<i>path</i></b></td></tr>
+<tr><td><b>Output path.</b> Directory to store messages before sending</td><td><b>smtp_out=<i>path</i></b></td></tr>
+<tr><td><b>Sent path.</b> Directory to store sent messages</td><td><b>smtp_sent=<i>path</i></b></td></tr>
+<tr><td><b>Error path.</b> Directory to store messages, on failed send</td><td><b>smtp_err=<i>path</i></b></td></tr>
 <tr><td><b>DNS server to get mail routing info.</b> (May be your default DNS server)</td><td><b>smtp_dns=<i>#.#.#.#</i></b></td></tr>
 <tr><td><b>Alow any "From" field.</b> Otherwise server will send message from <i>user_name</i>@<i>your.domain.name</i> only</td><td><b>smtp_any</b></td></tr>
 <tr><td><b>IPs that can access this server. Separe single IP by comma and IP ranges with hyphens.</td><td><b>smtp_range={#.#.#.#[-#.#.#.#],}</b></td></tr>
@@ -631,9 +638,6 @@ Separate addreses by space. Use *@host to block receiving from any address of th
 <tr><td><b>Disable TLS/SSL server</b></td><td><b>notls_max</b></td></tr>
 <tr><td><b>Number of simultaneous requests.</b></td><td><b>tls_max=value</b></td></tr>
 <tr><td><b>TCP/IP port for TLS/SSL server.</b> Usually it's 443</td><td><b>tls_port=value</b></td></tr>
- <tr><td><b>Limit on the number of idle keep-alive connections waiting</b></td><td><b>keep_alive_max=value</b></td></tr>
- <tr><td><b>Timeout in seconds for idle keep-alive connection</b></td><td><b>keep_alive_timeout=value</b></td></tr>
- <tr><td><b>Check live in seconds for idle keep-alive connection.</b> 0 - use system default. (Supported from Linux 2.4, from Windows 10 v1709)</td><td><b>keep_alive_idle=value</b></td></tr>
 <tr><td><b>IPs that can access this server.</b> Separe single IP by comma and IP ranges with hyphens. E.g. 192.168.0.1-192.168.0.16,127.0.0.1</td><td><b>ssl_range=value</b></td></tr>
 <tr><td><b>Deny IPs that can't access this server.</b> Separe single IP by comma and IP ranges with hyphens.</td><td><b>ssl_deny=value</b></td></tr>
 <tr><td><b>IPv6 IPs that can access this server.</b> Separe single IP by comma and IP ranges with hyphens. E.g. ::1,FE80::-FEFF::</td><td><b>ssl6_range=value</b></td></tr>
@@ -687,6 +691,12 @@ For GnuTLS, see the string format <a href="https://gnutls.org/manual/html_node/P
  <tr><td><b>Set Tun interface netmask</b></td><td><b>tun_nmask=value</b></td></tr>
  <tr><td><b>Set Tap interface IP address</b></td><td><b>tap_ip=value</b></td></tr>
  <tr><td><b>Set Tap interface netmask</b></td><td><b>tap_nmask=value</b></td></tr>
+
+<tr><td><b>Do not use IPv6 for tun</b></td><td><b>notun_iv6</b></td></tr>
+<tr><td><b>Set Tun interface IPv6 address / prefix_len</b></td><td><b>tun_iv6=value</b></td></tr>
+<tr><td><b>Do not use IPv6 for tap</b></td><td><b>notap_iv6</b></td></tr>
+<tr><td><b>Set Tap interface IPv6 address / prefix_len</b></td><td><b>tap_iv6=value</b></td></tr>
+
  <tr><td><b>Run init script for Tun device</b></td><td><b>tun_script_up=path</b></td></tr>
  <tr><td><b>Run init script for Tap device</b></td><td><b>tap_script_up=path</b></td></tr>
  <tr><td><b>First IP address to allocate for remote client that connected to Tun.</b> (Optional)</td><td><b>tun_remote_ip=value</b></td></tr>
@@ -695,6 +705,10 @@ For GnuTLS, see the string format <a href="https://gnutls.org/manual/html_node/P
  <tr><td><b>First IP address to allocate for remote client that connected to Tap.</b> (Optional)</td><td><b>tap_remote_ip=value</b></td></tr>
  <tr><td><b>Total IP addresses to allocate for remote client that connected to Tap.</b> (Optional. Set to 0 to use external DHCP server, or another methods)</td><td><b>tap_remote_max=value</b></td></tr>
  <tr><td><b>DNS servers that will be offered to the TAP client.</b> (Optional) </td><td><b>tap_remote_dns=value</b></td></tr>
+
+<tr><td><b>First IPv6 address to allocate for remote client that connected to Tun.</b> (Optional)</td><td><b>tun_remote_iv6=value</b></td></tr>
+<tr><td><b>First IPv6 address to allocate for remote client that connected to Tap.</b> (Optional)</td><td><b>tap_remote_iv6=value</b></td></tr>
+
  <tr><td><b>Fix destination MAC in packets for TAP</b></td><td><b>tap_fix_map</b></td></tr>
  <tr><td><b>Set VPN traffic limit per user</b></td><td><b>vpn_user_limit</b></td></tr>
  <tr><td><b>Set VPN traffic limit per IP</b></td><td><b>vpn_ip_limit</b></td></tr>
@@ -705,6 +719,7 @@ For GnuTLS, see the string format <a href="https://gnutls.org/manual/html_node/P
  <tr><td><b>Limit of incoming VPN traffic per mounth.</b> (Mb)</td><td><b>vpn_limit_in_m=value</b></td></tr>
  <tr><td><b>Limit of outgoing VPN traffic per  mounth.</b> (Mb)</td><td><b>vpn_limit_out_m=value</b></td></tr>
  <tr><td><b>Save the state of limits in this file on exit</b></td><td><b>vpn_limit_fname=path</b></td></tr>
+<tr><td><b>Send limit status information to the user.</b></td><td><b>vpn_send_limit</b></td></tr>
 
  <tr align=center bgcolor=#c0fff8><td colspan=2><b>HTTP TLS VPN client setting</b></td></tr>
 
