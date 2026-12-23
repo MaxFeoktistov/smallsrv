@@ -745,8 +745,8 @@ int DNS_CACHE_SIZE;
 ulong DNS_TTL = 86400;
 
 const char REQURSION_CALL[] = "(recursion)";
-char NSTypes[] = {1, 2, 5, 6, 12, 15, 16, 28, (char) -4, (char) -1, 99};
-char *NSTypesTXT[] = {"A", "NS", "CNAME", "SOA", "PTR", "MX", "TXT", "AAAA", "AXFR", "ANY", "SPF"};
+char NSTypes[] =     { 1,   2,    5,       6,     12,    15,   16,    28, (char) -4, (char) -1, 99};
+char *NSTypesTXT[] = {"A", "NS", "CNAME", "SOA", "PTR", "MX", "TXT", "AAAA", "AXFR",  "ANY",   "SPF"};
 
 struct CheckPoint;
 struct CheckPoint
@@ -842,13 +842,13 @@ void AddToLogDNS(const char *t, int n, TSOCKADDR *sa, char *ad) //="")
 #endif
 {
   int l, p2, ltbr, i, direction;
-  char *ttt;
-  char tbfr[128];
+  char *ttt = "";
+  char tbfr[160];
 
   if(n == 257) ttt = "CAA";
   else if((ttt = memchr(NSTypes, n, sizeof(NSTypes))))
     ttt = NSTypesTXT[ttt - NSTypes];
-  else ttt = "";
+
   p2 = n ? 53 : 67;
   direction = (t[0] != '(') ;
 
@@ -858,7 +858,7 @@ void AddToLogDNS(const char *t, int n, TSOCKADDR *sa, char *ad) //="")
   }
   else
   {
-    ltbr = sprintf(tbfr, "%c%s %s(%d)%.64s", FmtShortDNS2[direction][0], t, ttt, n, ad);
+    ltbr = sprintf(tbfr, "%c%.64s %s(%d)%.64s", FmtShortDNS2[direction][0], t, ttt, n, ad);
     if(t != REQURSION_CALL)
       for(i = 0; i < REPEAT_Q_SIZE; i++)if( ! logrepeat[i].cmp(tbfr, sa) )
         {
@@ -1513,12 +1513,12 @@ char* DecodeName(char *tt, char *s, char *dm)
         if( (t - tt) > 63 ) break;
       }
     }
-    t[-1] = 0;
+    if(t > tt)
+      t[-1] = 0;
   }
-  else
-  {
-    *t = 0;
-  }
+
+  *t = 0;
+
   return (r) ? r : (s + 1);
 }
 
