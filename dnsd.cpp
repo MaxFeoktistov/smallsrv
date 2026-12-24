@@ -843,11 +843,12 @@ void AddToLogDNS(const char *t, int n, TSOCKADDR *sa, char *ad) //="")
 {
   int l, p2, ltbr, i, direction;
   char *ttt = "";
+  char *t2;
   char tbfr[160];
 
   if(n == 257) ttt = "CAA";
-  else if((ttt = memchr(NSTypes, n, sizeof(NSTypes))))
-    ttt = NSTypesTXT[ttt - NSTypes];
+  else if((t2 = memchr(NSTypes, n, sizeof(NSTypes))))
+    ttt = NSTypesTXT[t2 - NSTypes];
 
   p2 = n ? 53 : 67;
   direction = (t[0] != '(') ;
@@ -2484,7 +2485,7 @@ lbDOH:
               th.in_id[0] = dmm.id;
               if(dmm.qdcount > 1)
               {
-                debug("dmm.qdcount = %u", dmm.qdcount);
+                debug("Strange request: dmm.qdcount = %u", dmm.qdcount);
               }
               if(dmm.arcount)th.state |= dnsstEDNS;
 

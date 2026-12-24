@@ -33,15 +33,24 @@
 #include <net/route.h>
 #include <net/if_arp.h>
 #include <net/if.h>
-#ifndef ARM
-//#include <net/if.h>
-#include <linux/if.h>
-#endif
+
+#if defined(__has_include) &&  __has_include(<linux/ipv6.h>) && ! defined(AT_ARM)
 //#include <linux/if.h>
-#include <linux/if_tun.h>
-#ifndef ARM
+//#ifdef __UAPI_DEF_IF_NET_DEVICE_FLAGS
 #include <linux/ipv6.h>
+//#endif // __UAPI_DEF_IF_NET_DEVICE_FLAGS
+#else
+//#warning "Local declaration"
+struct in6_ifreq {
+   struct in6_addr ifr6_addr;
+   unsigned int    ifr6_prefixlen;
+   int             ifr6_ifindex;
+};
+extern "C" unsigned int if_nametoindex(const char *ifname);
 #endif
+
+#include <linux/if_tun.h>
+
 #include "srv.h"
 
 #elif defined(VPN_WIN)

@@ -1,4 +1,4 @@
-smallsrv (3.06.43test13) unstable; urgency=low
+smallsrv (3.06.43test14) unstable; urgency=low
 
   * Now VPN server can send limits state to the clients and VPN
     client can show limits state from the server
@@ -17,7 +17,7 @@ smallsrv (3.06.43test13) unstable; urgency=low
     number of messages in a mailbox.
   * Minor fix in DNS log
 
- -- Maksim Feoktistov <max@smallsrv.com>  Wed, 23 Dec 2026 09:02:59 +0400
+ -- Maksim Feoktistov <max@smallsrv.com>  Wed, 24 Dec 2026 09:44:51 +0400
 
 smallsrv (3.06.42) unstable; urgency=low
 
