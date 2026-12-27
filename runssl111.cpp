@@ -1348,6 +1348,9 @@ static int CommonPrepareCon(struct OpenSSLConnection *s, SSL_CTX *ct)
   return 1;
 }
 
+int SecClose(struct OpenSSLConnection *s);
+
+
 int SecAccept(struct OpenSSLConnection *s)
 {
  // SSL_CIPHER *c;
@@ -1387,6 +1390,8 @@ int SecAccept(struct OpenSSLConnection *s)
 
     //SSL_renegotiate(s->con);
     //if( (r=SSL_do_handshake( s->con ) ) <0 )
+    SecClose(s);
+
     return 0;
     //(Fprintf)("TLS handshake second time ok %d %d\r\n",r,err);
   }

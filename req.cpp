@@ -403,8 +403,15 @@ lbxx:
     if((tp = strchr(in_buf, '\r')))
     {
       *tp = 0;
-      for(a = hsdr.next; a; a = a->next)if(a->h[0] == '/')
-          if((vdir = stristr(in_buf, a->h)) && vdir < strpbrk(in_buf + 5, "? ") )goto vhstfound;
+      for(a = hsdr.next; a; a = a->next)
+        if(a->h[0] == '/') {
+          char *v = stristr(in_buf, a->h);
+          if(v && v < strpbrk(in_buf + 5, "? "))
+          {
+            vdir = v;
+            goto vhstfound;
+          }
+        }
       *tp = '\r';
     }
 
@@ -692,7 +699,7 @@ lcnt_trn2:
       if( (FILE_ATTRIBUTE_HIDDEN & fd.dwFileAttributes)  &&
           (s_flgs[1]&FL1_DNTSHOWHIDEN)  ) goto  lbe1; //bdreq;
 
-      if( (!(tpp = stristr(in_buf, cgi_detect))) && vdir)tpp = stristr(a->h, cgi_detect);
+      if( (!(tpp = stristr(in_buf, cgi_detect))) && vdir && a) tpp = stristr(a->h, cgi_detect);
       if( (!tpp) &&
           (s_flgs[1]&FL1_RUNSYSTEM) &&
           (fd.dwFileAttributes & FILE_ATTRIBUTE_SYSTEM)
