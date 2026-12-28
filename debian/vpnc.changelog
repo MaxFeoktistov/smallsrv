@@ -1,11 +1,11 @@
-shs-vpnclient (3.06.43test10) unstable; urgency=low
+shs-vpnclient (3.06.43test16) unstable; urgency=low
 
   * Now VPN client can show limits state from the server
   * Updated .deb package for compatibility with newer versions of
     Debian/Ubuntu
   * Additional IPv6 support has been added to the VPN.
 
- -- Maksim Feoktistov <max@smallsrv.com>  Wed, 16 Dec 2026 09:26:54 +0400
+ -- Maksim Feoktistov <max@smallsrv.com>  Mon, 28 Dec 2026 09:53:46 +0400
 
 shs-vpnclient (3.06.42) unstable; urgency=low
 

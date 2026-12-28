@@ -1350,7 +1350,6 @@ static int CommonPrepareCon(struct OpenSSLConnection *s, SSL_CTX *ct)
 
 int SecClose(struct OpenSSLConnection *s);
 
-
 int SecAccept(struct OpenSSLConnection *s)
 {
  // SSL_CIPHER *c;
@@ -1379,6 +1378,7 @@ int SecAccept(struct OpenSSLConnection *s)
   if( (r=SSL_do_handshake( s->con ) ) <0 )
   {
     int err;
+
     err = SSL_get_error(s->con, r);
     (Fprintf)("TLS handshake error %lX %lX %d %d  Error: %s reason:%s lib:%s hnds_state: %s %d\r\n",
                s, s->CallbackParam, r, err, ERR_error_string(err, NULL),
@@ -1483,6 +1483,7 @@ int SecSend(struct OpenSSLConnection *s,char *b,int l)
  return BIO_write(s->ssl_bio,b,l);
 }
 //return BIO_write(s->io,b,l);}
+
 int SecClose(struct OpenSSLConnection *s)
 {
 // BIO_flush(s->io);
@@ -1492,8 +1493,50 @@ int SecClose(struct OpenSSLConnection *s)
 
  if(!SSL_get_current_cipher(s->con))
  {
-   Fprintf("TLS no chipper. Reinit CTX need");
-   reinit_ctx_need++;
+   unsigned long e;
+
+   while((e = ERR_get_error()) != 0)
+   {
+     char buf[256];
+     int lib = ERR_GET_LIB(e);
+     int reason = ERR_GET_REASON(e);
+
+     ERR_error_string_n(e, buf, sizeof(buf));
+
+     Fprintf("TLS SSL error: lib=%d reason=%d : %s\r\n", lib, reason, buf);
+
+     switch(lib)
+     {
+       case ERR_LIB_PEM:
+       case ERR_LIB_X509:
+       case ERR_LIB_ASN1:
+       #ifdef ERR_LIB_PROVIDER
+       case ERR_LIB_PROVIDER:
+       #endif
+       #ifdef ERR_LIB_ENGINE
+       case  ERR_LIB_ENGINE:
+       #endif
+          reinit_ctx_need++;
+          break;
+       case ERR_LIB_SSL:
+         switch (reason) {
+       #ifdef SSL_R_KEY_VALUES_MISMATCH
+           case SSL_R_KEY_VALUES_MISMATCH:
+       #endif
+           case SSL_R_NO_CERTIFICATE_ASSIGNED:
+           case SSL_R_NO_PRIVATE_KEY_ASSIGNED:
+           case SSL_R_NO_CIPHERS_AVAILABLE:
+             #ifdef SSL_R_CA_KEY_TOO_SMALL
+           case SSL_R_CA_KEY_TOO_SMALL:
+             #endif
+             #ifdef SSL_R_EE_KEY_TOO_SMALL
+           case SSL_R_EE_KEY_TOO_SMALL:
+             #endif
+             reinit_ctx_need++;
+             break;
+         }
+     }
+   }
  }
  else reinit_ctx_need=0;
 
