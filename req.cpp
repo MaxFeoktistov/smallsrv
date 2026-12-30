@@ -655,6 +655,7 @@ err_doh:
         {
           memcpy(in_buf - ll, in_buf, p - in_buf);
           loc = in_buf -= ll;
+          p -= ll;
         }
         else if((ll + l) < 8190)
         {
