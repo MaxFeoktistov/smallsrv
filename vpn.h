@@ -34,8 +34,13 @@
 #include <net/if_arp.h>
 #include <net/if.h>
 
-#ifdef __has_include
-#if __has_include(<linux/ipv6.h>) && ! defined(AT_ARM)
+#ifdef  __has_include
+#if __has_include(<linux/ipv6.h>)
+#define  has_linux_ipv6
+#endif
+#endif
+
+#if defined(has_linux_ipv6) && ! defined(AT_ARM)
 //#include <linux/if.h>
 //#ifdef __UAPI_DEF_IF_NET_DEVICE_FLAGS
 #include <linux/ipv6.h>
@@ -49,7 +54,6 @@ struct in6_ifreq {
 };
 extern "C" unsigned int if_nametoindex(const char *ifname);
 #endif
-#endif // __has_include
 
 #include <linux/if_tun.h>
 
