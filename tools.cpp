@@ -106,8 +106,11 @@ void maxFdSet::Fix()
 
 void maxFdSet::Clear(int fd)
 {
-  FD_CLR(fd, &set);
-  if(max_fd == fd) Fix();
+  if((uint)fd <= (uint)max_fd)
+  {
+    FD_CLR(fd, &set);
+    if(max_fd == fd) Fix();
+  }
 }
 
 void CloseSocket(int s)

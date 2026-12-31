@@ -70,31 +70,43 @@ void RemoveKeepAlive(int i)
 {
   Req *preq;
   int unlock = MyLock(KeepAliveMutex);
-  preq = KeepAliveList[i];
-  maxKeepAliveSet.Clear(preq->s);
-  if(KeepAliveCount)
+  if(i < KeepAliveCount)
   {
-    KeepAliveCount --;
-    if(i != KeepAliveCount)
-      KeepAliveList[i] = KeepAliveList[KeepAliveCount] ;
-    KeepAliveList[KeepAliveCount] = 0;
+    preq = KeepAliveList[i];
+    if (preq)
+    {
+      maxKeepAliveSet.Clear(preq->s);
+      if(KeepAliveCount)
+      {
+        KeepAliveCount --;
+        if(i != KeepAliveCount)
+          KeepAliveList[i] = KeepAliveList[KeepAliveCount] ;
+        KeepAliveList[KeepAliveCount] = 0;
+      }
+    }
   }
   if(unlock) MyUnlock(KeepAliveMutex);
 }
 
 void DeleteKeepAlive(Req* preq)
 {
-  preq->Close();
-  DBGLA("free %lX", (long)preq)
-  free(preq);
+  if(preq)
+  {
+    preq->Close();
+    DBGLA("free %lX", (long)preq)
+    free(preq);
+  }
 }
 
 void RemoveAndDelKeepAlive(int i)
 {
-  Req *preq;
+  Req *preq = 0;
   int unlock = MyLock(KeepAliveMutex);
-  preq = KeepAliveList[i];
-  RemoveKeepAlive(i);
+  if (i < KeepAliveCount)
+  {
+    preq = KeepAliveList[i];
+    RemoveKeepAlive(i);
+  }
   if(unlock) MyUnlock(KeepAliveMutex);
   DeleteKeepAlive(preq);
 }
@@ -400,7 +412,7 @@ int WINAPI SetServ(uint fnc)
         if(KeepAliveCount)
         {
           MyLock(KeepAliveMutex);
-          for(i = 0; i < KeepAliveCount; )
+          for(i = 0; i < KeepAliveCount; i++)
           {
             Req *preq;
             preq = KeepAliveList[i];
@@ -412,9 +424,12 @@ int WINAPI SetServ(uint fnc)
             )
             {
               ++j;
-              if(j > 3)RemoveAndDelKeepAlive(i);
+              if(j > 3)
+              {
+                RemoveAndDelKeepAlive(i);
+                i--;
+              }
             }
-            else { i++; }
           }
           MyUnlock(KeepAliveMutex);
         }
