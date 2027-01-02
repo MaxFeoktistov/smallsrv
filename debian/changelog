@@ -1,4 +1,4 @@
-smallsrv (3.06.43test17) unstable; urgency=low
+smallsrv (3.06.43test19) unstable; urgency=low
 
   * Now VPN server can send limits state to the clients and VPN
     client can show limits state from the server
@@ -20,8 +20,11 @@ smallsrv (3.06.43test17) unstable; urgency=low
   * Fixed bug in HTTP (virtual directories).
   * Fixed bug in libsec with OpenSSL
   * Fixed bug in HTTP (POST for default file).
+  * Fixed bug in HTTP (KeepAlive free).
+  * Fixed bug in Regular expression.
+  * Improved diagnostics for the cause of a critical error
 
- -- Maksim Feoktistov <max@smallsrv.com>  Wed, 30 Dec 2026 08:45:52 +0400
+ -- Maksim Feoktistov <max@smallsrv.com>  Sat, 02 Jan 2027 09:35:21 +0400
 
 smallsrv (3.06.42) unstable; urgency=low
 

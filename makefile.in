@@ -22,7 +22,7 @@
 #
 #
 
-VERSION=3.06.43test18
+VERSION=3.06.43test19
 VERSION_CODE=0x30643
 
 prefix ?=/usr/local/

@@ -271,9 +271,61 @@ void signalSegv(int, siginfo_t* info, ucontext_t* ptr)
       {
         debug("Found error thread %u %.96s", i, r->inf );
 #if  defined(x86_64)
-        if(ptr && ptr->uc_mcontext.gregs[REG_RSP]) DebugStack((u_long *) (ptr->uc_mcontext.gregs[REG_RSP]));
+        if(ptr && ptr->uc_mcontext.gregs[REG_RSP])
+        {
+          DebugStack((u_long *) (ptr->uc_mcontext.gregs[REG_RSP]));
+          debug("regs: "
+          "RDI=%lX "
+          "RSI=%lX "
+          "RBP=%lX "
+          "RBX=%lX "
+          "RDX=%lX "
+          "RAX=%lX "
+          "RCX=%lX "
+          "R8=%lX "
+          "R9=%lX "
+          "R10=%lX "
+          "R11=%lX "
+          "R12=%lX "
+          "R13=%lX "
+          "R14=%lX "
+          "R15=%lX\r\n"          ,
+          ptr->uc_mcontext.gregs[REG_RDI],
+          ptr->uc_mcontext.gregs[REG_RSI],
+          ptr->uc_mcontext.gregs[REG_RBP],
+          ptr->uc_mcontext.gregs[REG_RBX],
+          ptr->uc_mcontext.gregs[REG_RDX],
+          ptr->uc_mcontext.gregs[REG_RAX],
+          ptr->uc_mcontext.gregs[REG_RCX],
+          ptr->uc_mcontext.gregs[REG_R8],
+          ptr->uc_mcontext.gregs[REG_R9],
+          ptr->uc_mcontext.gregs[REG_R10],
+          ptr->uc_mcontext.gregs[REG_R11],
+          ptr->uc_mcontext.gregs[REG_R12],
+          ptr->uc_mcontext.gregs[REG_R13],
+          ptr->uc_mcontext.gregs[REG_R14],
+          ptr->uc_mcontext.gregs[REG_R15] );
+        }
 #elif !defined(NOTINTEL)
-        if(ptr && ptr->uc_mcontext.gregs[REG_ESP]) DebugStack((u_long *) (ptr->uc_mcontext.gregs[REG_ESP]));
+        if(ptr && ptr->uc_mcontext.gregs[REG_ESP]) {
+          DebugStack((u_long *) (ptr->uc_mcontext.gregs[REG_ESP]));
+          debug("regs: "
+          "EDI=%X "
+          "ESI=%X "
+          "EBP=%X "
+          "EBX=%X "
+          "EDX=%X "
+          "EAX=%X "
+          "ECX=%X \r\n",
+          ptr->uc_mcontext.gregs[REG_EDI],
+          ptr->uc_mcontext.gregs[REG_ESI],
+          ptr->uc_mcontext.gregs[REG_EBP],
+          ptr->uc_mcontext.gregs[REG_EBX],
+          ptr->uc_mcontext.gregs[REG_EDX],
+          ptr->uc_mcontext.gregs[REG_EAX],
+          ptr->uc_mcontext.gregs[REG_ECX]
+          );
+        }
 
 //   asm volatile("movl %%ebp, %%eax \n":"=&a" (ll) )  ;
 //   DebugStack((ulong *) ll);

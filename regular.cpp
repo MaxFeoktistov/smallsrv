@@ -303,8 +303,7 @@ int RegVars::IsRegular(char *s0, char *p)
       {
         case '^':
           if( s[-1] != '\n' && s[-1] ) goto lbNE;
-        case '?':
-          break;
+
         case '.':
           if( *s == '\n' || *s == '\r' || !*s ) goto lbNE;
           ++s;
@@ -364,20 +363,27 @@ int RegVars::IsRegular(char *s0, char *p)
           s += i;
           //++p;
           break;
+
         case '{':
           if(! (t = strchr_meta(p, '}')) ) goto exLp0; //return 0;
           e = p;
           max = min = strtoul(p + 1, &p, 10);
-          if(*p = ',')
+          if(*p == ',')
           { max = strtoul(p + 1, &p, 10);
             if(!max)max = 0x7FFFffff;
           }
           p = t;
           if(0) {
+          case '?':
+             min = 0;
+             max = 1;
+             if(0) {
           case '+': min = 1; if(0) {
-            case '*':
+          case '*':
               min = 0;
-            } max = 0x7FFFffff;
+            }
+            max = 0x7FFFffff;
+            }
             e = p;
           }
           a = *(uchar *)e;
@@ -533,8 +539,6 @@ int RegVars::cmp(char *a, char *b)
   int r;
   int la, lb;
   char lai, lbi;
-//  while(*a ==' ' )++a;
-//  while(*b ==' ' )++b;
   a = SkipSpace(a);
   b = SkipSpace(b);
   isVar(a, aa);
